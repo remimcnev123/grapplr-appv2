@@ -18,7 +18,7 @@ export const TECHNIQUES: Technique[] = [
     difficulty: 'Beginner',
     description: 'A fundamental submission that hyperextends the elbow joint. One of the most high-percentage submissions in BJJ, effective from multiple positions.',
     whenToUse: 'When opponent postures up in your closed guard, or when you catch their arm extended. Also effective when transitioning from mount or side control.',
-    videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    videoUrl: 'https://youtu.be/pQ43Oy5k9yQ?si=qfBEUMKTcIzPowsO',
     keyPoints: [
       'Control the wrist with both hands',
       'Break posture by pulling opponent down',
@@ -48,7 +48,7 @@ export const TECHNIQUES: Technique[] = [
     difficulty: 'Beginner',
     description: 'The most dominant submission in grappling. A blood choke applied from back control that is extremely difficult to escape once properly locked.',
     whenToUse: 'From back control with both hooks in. Considered the ultimate position in BJJ. Also available as a last-resort from turtle or during scrambles.',
-    videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    videoUrl: 'https://youtu.be/erP2JxvVn-E?si=QBA82NeLsR-UOeOG',
     keyPoints: [
       'Secure back control with both hooks',
       'Slide choking arm under chin',
@@ -63,7 +63,7 @@ export const TECHNIQUES: Technique[] = [
     difficulty: 'Intermediate',
     description: 'A shoulder lock named after Masahiko Kimura. Extremely versatile submission and control position that can be used for sweeps and transitions.',
     whenToUse: 'When opponent posts hand on mat, reaches for underhook, or frames against your body. Available from virtually every position in grappling.',
-    videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    videoUrl: 'https://youtu.be/Rc9Rj1t0JeM?si=K_3cs70JBiDwDJ1v',
     keyPoints: [
       'Figure-four grip on opponent\'s wrist and arm',
       'Keep their elbow tight to their body',

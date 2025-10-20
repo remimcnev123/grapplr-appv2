@@ -1,8 +1,10 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { useSessions } from './SessionsContext';
+import { useTheme } from './ThemeContext';
 
 export function SessionCalendar() {
   const { sessions } = useSessions();
+  const { colors } = useTheme();
 
   // Get current month info
   const today = new Date();
@@ -51,14 +53,14 @@ export function SessionCalendar() {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.monthTitle}>{monthNames[currentMonth]} {currentYear}</Text>
+    <View style={[styles.container, { backgroundColor: colors.card }]}>
+      <Text style={[styles.monthTitle, { color: colors.text }]}>{monthNames[currentMonth]} {currentYear}</Text>
       
       {/* Day labels */}
       <View style={styles.weekRow}>
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, idx) => (
           <View key={idx} style={styles.dayLabel}>
-            <Text style={styles.dayLabelText}>{day}</Text>
+            <Text style={[styles.dayLabelText, { color: colors.textTertiary }]}>{day}</Text>
           </View>
         ))}
       </View>
@@ -70,12 +72,13 @@ export function SessionCalendar() {
             {day !== null && (
               <View style={[
                 styles.dayCircle,
-                isToday(day) && styles.todayCircle,
-                sessionDates.has(day) && styles.sessionCircle
+                isToday(day) && [styles.todayCircle, { backgroundColor: colors.warningLight, borderColor: colors.warning }],
+                sessionDates.has(day) && [styles.sessionCircle, { backgroundColor: colors.primary }]
               ]}>
                 <Text style={[
                   styles.dayText,
-                  isToday(day) && styles.todayText,
+                  { color: colors.text },
+                  isToday(day) && [styles.todayText, { color: colors.warning }],
                   sessionDates.has(day) && styles.sessionText
                 ]}>
                   {day}
@@ -86,14 +89,14 @@ export function SessionCalendar() {
         ))}
       </View>
 
-      <View style={styles.legend}>
+      <View style={[styles.legend, { borderTopColor: colors.border }]}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
-          <Text style={styles.legendText}>Training Day</Text>
+          <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
+          <Text style={[styles.legendText, { color: colors.textSecondary }]}>Training Day</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#F59E0B', borderWidth: 2, borderColor: '#F59E0B' }]} />
-          <Text style={styles.legendText}>Today</Text>
+          <View style={[styles.legendDot, { backgroundColor: colors.warning, borderWidth: 2, borderColor: colors.warning }]} />
+          <Text style={[styles.legendText, { color: colors.textSecondary }]}>Today</Text>
         </View>
       </View>
     </View>
@@ -102,7 +105,6 @@ export function SessionCalendar() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#fff',
     borderRadius: 16,
     padding: 16,
     marginTop: 16,
@@ -114,7 +116,6 @@ const styles = StyleSheet.create({
   monthTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#1F2937',
     marginBottom: 12,
     textAlign: 'center'
   },
@@ -129,8 +130,7 @@ const styles = StyleSheet.create({
   },
   dayLabelText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: '#9CA3AF'
+    fontWeight: '700'
   },
   grid: {
     flexDirection: 'row',
@@ -151,20 +151,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   todayCircle: {
-    backgroundColor: '#FEF3C7',
-    borderWidth: 2,
-    borderColor: '#F59E0B'
+    borderWidth: 2
   },
   sessionCircle: {
-    backgroundColor: '#3B82F6'
   },
   dayText: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#374151'
+    fontWeight: '700'
   },
   todayText: {
-    color: '#F59E0B',
     fontWeight: '900'
   },
   sessionText: {
@@ -177,8 +172,7 @@ const styles = StyleSheet.create({
     gap: 20,
     marginTop: 16,
     paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB'
+    borderTopWidth: 1
   },
   legendItem: {
     flexDirection: 'row',
@@ -192,7 +186,6 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#6B7280'
+    fontWeight: '600'
   }
 });

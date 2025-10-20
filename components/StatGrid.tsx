@@ -1,13 +1,17 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { useSessions } from './SessionsContext';
 import { SessionCalendar } from './SessionCalendar';
+import { useTheme } from './ThemeContext';
 
-const Item = ({ title, value }: { title: string; value: string }) => (
-  <View style={styles.statCard}>
-    <Text style={styles.statTitle}>{title}</Text>
-    <Text style={styles.statValue}>{value}</Text>
-  </View>
-);
+const Item = ({ title, value }: { title: string; value: string }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.statCard, { backgroundColor: colors.card }]}>
+      <Text style={[styles.statTitle, { color: colors.textSecondary }]}>{title}</Text>
+      <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
+    </View>
+  );
+};
 
 function formatDuration(minutes: number): string {
   if (minutes === 0) return '0 min';
@@ -55,7 +59,7 @@ export function StatGrid() {
 
 const styles = StyleSheet.create({
   grid: { marginTop: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  statCard: { backgroundColor: '#fff', borderRadius: 14, padding: 16, width: '48%', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8 },
-  statTitle: { color: '#6B7280', fontWeight: '600' },
+  statCard: { borderRadius: 14, padding: 16, width: '48%', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8 },
+  statTitle: { fontWeight: '600' },
   statValue: { marginTop: 8, fontSize: 22, fontWeight: '800' }
 });

@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useTheme } from '@/components/ThemeContext';
 import LeaderboardScreen from './leaderboard';
 
 type ModalView = 'leaderboard' | 'timer' | 'events' | null;
@@ -12,29 +13,33 @@ type ModalView = 'leaderboard' | 'timer' | 'events' | null;
 export default function MoreScreen() {
   const [activeModal, setActiveModal] = useState<ModalView>(null);
   const router = useRouter();
+  const { colors, isDark } = useTheme();
 
   const menuItems = [
     { id: 'leaderboard', title: 'Leaderboards', icon: 'trophy', color: '#8B5CF6', description: 'View top athletes & gyms' },
     { id: 'timer', title: 'BJJ Timer', icon: 'timer', color: '#3B82F6', description: 'Customize your rolling sessions' },
     { id: 'events', title: 'Event Finder', icon: 'calendar', color: '#EF4444', description: 'Find nearby seminars & comps' },
+    { id: 'ai-analysis', title: 'AI Analysis', icon: 'camera', color: '#10B981', description: 'Analyze your technique with AI' },
     { id: 'settings', title: 'Settings', icon: 'settings', color: '#6B7280', description: 'App preferences & account' },
   ];
 
   const handleMenuPress = (id: string) => {
     if (id === 'settings') {
       router.push('/settings');
+    } else if (id === 'ai-analysis') {
+      router.push('/ai-analysis');
     } else {
       setActiveModal(id as ModalView);
     }
   };
 
   return (
-    <LinearGradient colors={['#F3E8FF', '#F8FAFC']} style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
           <View>
-            <Text style={styles.title}>More</Text>
-            <Text style={styles.subtitle}>Tools & resources</Text>
+            <Text style={[styles.title, { color: colors.text }]}>More</Text>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Tools & resources</Text>
           </View>
         </View>
 
@@ -43,7 +48,7 @@ export default function MoreScreen() {
             {menuItems.map((item) => (
               <TouchableOpacity
                 key={item.id}
-                style={styles.menuCard}
+                style={[styles.menuCard, { backgroundColor: colors.card }]}
                 onPress={() => handleMenuPress(item.id)}
                 activeOpacity={0.7}
               >
@@ -51,25 +56,25 @@ export default function MoreScreen() {
                   <Ionicons name={item.icon as any} size={28} color={item.color} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.menuTitle}>{item.title}</Text>
-                  <Text style={styles.menuDescription}>{item.description}</Text>
+                  <Text style={[styles.menuTitle, { color: colors.text }]}>{item.title}</Text>
+                  <Text style={[styles.menuDescription, { color: colors.textSecondary }]}>{item.description}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={24} color="#9CA3AF" />
+                <Ionicons name="chevron-forward" size={24} color={colors.textTertiary} />
               </TouchableOpacity>
             ))}
           </View>
 
           {/* Info Section */}
-          <View style={styles.infoCard}>
-            <Ionicons name="information-circle" size={20} color="#2563EB" />
+          <View style={[styles.infoCard, { backgroundColor: colors.primary + '22' }]}>
+            <Ionicons name="information-circle" size={20} color={colors.primary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.infoTitle}>Need Help?</Text>
-              <Text style={styles.infoText}>Contact support or view our FAQs</Text>
+              <Text style={[styles.infoTitle, { color: colors.primary }]}>Need Help?</Text>
+              <Text style={[styles.infoText, { color: colors.primary }]}>Contact support or view our FAQs</Text>
             </View>
           </View>
 
           {/* Version */}
-          <Text style={styles.version}>Version 1.0.0</Text>
+          <Text style={[styles.version, { color: colors.textTertiary }]}>Version 1.0.0</Text>
         </ScrollView>
 
         {/* Leaderboard Modal */}
@@ -96,7 +101,7 @@ export default function MoreScreen() {
           presentationStyle="pageSheet"
           onRequestClose={() => setActiveModal(null)}
         >
-          <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }} edges={['top']}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>BJJ Timer</Text>
               <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.closeButton}>
@@ -114,7 +119,7 @@ export default function MoreScreen() {
           presentationStyle="pageSheet"
           onRequestClose={() => setActiveModal(null)}
         >
-          <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }} edges={['top']}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Event Finder</Text>
               <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.closeButton}>
@@ -125,7 +130,7 @@ export default function MoreScreen() {
           </SafeAreaView>
         </Modal>
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 }
 

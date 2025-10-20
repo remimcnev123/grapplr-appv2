@@ -12,11 +12,11 @@ export const leaders = [
 ];
 
 export const gymMembers = [
-  { id: 'gm1', name: 'Marcus Silva', belt: 'Purple Belt' },
-  { id: 'gm2', name: 'Sarah Johnson', belt: 'Blue Belt' },
-  { id: 'gm3', name: 'Tom Anderson', belt: 'White Belt - 4 Stripes' },
-  { id: 'gm4', name: 'Lisa Chen', belt: 'Blue Belt - 3 Stripes' },
-  { id: 'gm5', name: 'Mike Roberts', belt: 'Purple Belt - 2 Stripes' },
+  { id: 'gm1', name: 'Craig Hamilton', belt: 'Brown belt' },
+  { id: 'gm2', name: 'Stewart Kelter', belt: 'Purple Belt' },
+  { id: 'gm3', name: 'Daniel', belt: 'White Belt - 4 Stripes' },
+  { id: 'gm4', name: 'Linken Kelter', belt: 'white Belt - 3 Stripes' },
+  { id: 'gm5', name: 'Oliver Douthwaite', belt: 'white Belt - 2 Stripes' },
   { id: 'gm6', name: 'Anna Martinez', belt: 'White Belt - 2 Stripes' },
   { id: 'gm7', name: 'Jake Thompson', belt: 'Blue Belt - 1 Stripe' },
   { id: 'gm8', name: 'Sophie Wilson', belt: 'White Belt - 3 Stripes' },
@@ -25,7 +25,7 @@ export const gymMembers = [
 ];
 
 export const topGyms = [
-  { id: 'g1', name: 'Alliance BJJ London', location: 'London', members: 124, avgHours: '16.5h', color: '#3B82F6' },
+  { id: 'g1', name: 'Grapple house bjj', location: 'Manchester', members: 124, avgHours: '16.5h', color: '#3B82F6' },
   { id: 'g2', name: 'Gracie Barra Manchester', location: 'Manchester', members: 98, avgHours: '15.2h', color: '#EF4444' },
   { id: 'g3', name: 'Roger Gracie Academy', location: 'London', members: 156, avgHours: '14.8h', color: '#8B5CF6' },
   { id: 'g4', name: 'Checkmat Birmingham', location: 'Birmingham', members: 87, avgHours: '13.9h', color: '#F59E0B' },

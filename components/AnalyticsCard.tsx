@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSessions } from '@/components/SessionsContext';
+import { useTheme } from '@/components/ThemeContext';
+import { useRewardedAd } from '../hooks/useRewardedAd';
 
 export function AnalyticsCard() {
   const { stats, sessions } = useSessions();
+  const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
+  const [isShowingAd, setIsShowingAd] = useState(false);
+  const { isLoaded, isLoading, error, showAd } = useRewardedAd();
 
   // Calculate additional insights
   const totalRolls = sessions.reduce((sum, s) => sum + s.rolls.length, 0);
@@ -13,97 +18,140 @@ export function AnalyticsCard() {
   const totalSubsOnMe = stats.mostCommonSubsOnMe.reduce((sum, s) => sum + s.count, 0);
   const tapsPerRoll = totalRolls > 0 ? (totalSubsOnMe / totalRolls).toFixed(1) : '0.0';
   
+  const handleViewAnalytics = async () => {
+    if (isShowingAd) return;
+
+    setIsShowingAd(true);
+    
+    try {
+      const success = await showAd();
+      
+      if (success) {
+        setExpanded(true);
+      } else {
+        Alert.alert(
+          'Ad Required',
+          'You need to watch a 30-second ad to view your analytics and insights.',
+          [{ text: 'OK' }]
+        );
+      }
+    } catch (err) {
+      console.error('Error showing ad:', err);
+      Alert.alert(
+        'Ad Error',
+        'There was an issue loading the ad. Please try again later.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setIsShowingAd(false);
+    }
+  };
+
   if (!expanded) {
     return (
-      <TouchableOpacity style={styles.collapsedButton} onPress={() => setExpanded(true)}>
-        <Ionicons name="stats-chart" size={20} color="#2563EB" />
-        <Text style={styles.collapsedButtonText}>View Analytics & Insights</Text>
-        <Ionicons name="chevron-down" size={20} color="#6B7280" />
+      <TouchableOpacity 
+        style={[styles.collapsedButton, { backgroundColor: colors.card }]} 
+        onPress={handleViewAnalytics}
+        disabled={isShowingAd || isLoading}
+      >
+        <Ionicons name="stats-chart" size={20} color={colors.primary} />
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={[styles.collapsedButtonText, { color: colors.text }]}>View Analytics & Insights</Text>
+          {(isLoading || isShowingAd) && (
+            <ActivityIndicator size="small" color={colors.primary} />
+          )}
+        </View>
+        {!isLoading && !isShowingAd && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="videocam" size={16} color={colors.warning} />
+            <Text style={[styles.adLabel, { color: colors.warning }]}>Watch Ad</Text>
+          </View>
+        )}
       </TouchableOpacity>
     );
   }
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { backgroundColor: colors.card }]}>
       <View style={styles.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Ionicons name="stats-chart" size={24} color="#2563EB" />
-          <Text style={styles.title}>Analytics & Insights</Text>
+          <Ionicons name="stats-chart" size={24} color={colors.primary} />
+          <Text style={[styles.title, { color: colors.text }]}>Analytics & Insights</Text>
         </View>
         <TouchableOpacity onPress={() => setExpanded(false)}>
-          <Ionicons name="chevron-up" size={24} color="#6B7280" />
+          <Ionicons name="chevron-up" size={24} color={colors.textSecondary} />
         </TouchableOpacity>
       </View>
 
       <View style={styles.statsRow}>
-        <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{totalRolls}</Text>
-          <Text style={styles.statLabel}>Total Rolls</Text>
+        <View style={[styles.statBox, { backgroundColor: colors.backgroundTertiary }]}>
+          <Text style={[styles.statNumber, { color: colors.primary }]}>{totalRolls}</Text>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Total Rolls</Text>
         </View>
-        <View style={styles.statBox}>
-          <Text style={[styles.statNumber, { color: '#10B981' }]}>{totalSubsByMe}</Text>
-          <Text style={styles.statLabel}>Subs by Me</Text>
+        <View style={[styles.statBox, { backgroundColor: colors.backgroundTertiary }]}>
+          <Text style={[styles.statNumber, { color: colors.success }]}>{totalSubsByMe}</Text>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Subs by Me</Text>
         </View>
-        <View style={styles.statBox}>
-          <Text style={[styles.statNumber, { color: '#EF4444' }]}>{totalSubsOnMe}</Text>
-          <Text style={styles.statLabel}>Got Caught</Text>
+        <View style={[styles.statBox, { backgroundColor: colors.backgroundTertiary }]}>
+          <Text style={[styles.statNumber, { color: colors.error }]}>{totalSubsOnMe}</Text>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Got Caught</Text>
         </View>
-        <View style={styles.statBox}>
-          <Text style={[styles.statNumber, { color: '#F59E0B' }]}>{tapsPerRoll}</Text>
-          <Text style={styles.statLabel}>Taps/Roll</Text>
+        <View style={[styles.statBox, { backgroundColor: colors.backgroundTertiary }]}>
+          <Text style={[styles.statNumber, { color: colors.warning }]}>{tapsPerRoll}</Text>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Taps/Roll</Text>
         </View>
       </View>
 
-      <View style={styles.divider} />
+      <View style={[styles.divider, { backgroundColor: colors.divider }]} />
 
       <View style={{ marginBottom: 16 }}>
         <View style={styles.sectionHeader}>
-          <Ionicons name="trophy" size={18} color="#10B981" />
-          <Text style={styles.subtitle}>Your Best Submissions</Text>
+          <Ionicons name="trophy" size={18} color={colors.success} />
+          <Text style={[styles.subtitle, { color: colors.text }]}>Your Best Submissions</Text>
         </View>
         {stats.mostCommonSubsByMe.length === 0 ? (
-          <Text style={styles.empty}>No submission data yet. Start logging rolls!</Text>
+          <Text style={[styles.empty, { color: colors.textTertiary }]}>No submission data yet. Start logging rolls!</Text>
         ) : (
           stats.mostCommonSubsByMe.map((s, idx) => (
             <View key={s.name} style={styles.insightRow}>
-              <View style={[styles.rankBadge, { backgroundColor: '#10B98122' }]}>
-                <Text style={[styles.rankText, { color: '#10B981' }]}>#{idx + 1}</Text>
+              <View style={[styles.rankBadge, { backgroundColor: colors.successLight }]}>
+                <Text style={[styles.rankText, { color: colors.success }]}>#{idx + 1}</Text>
               </View>
-              <Text style={styles.insightText}>{s.name}</Text>
-              <View style={styles.countBadge}>
-                <Text style={styles.countText}>{s.count}x</Text>
+              <Text style={[styles.insightText, { color: colors.text }]}>{s.name}</Text>
+              <View style={[styles.countBadge, { backgroundColor: colors.primaryLight }]}>
+                <Text style={[styles.countText, { color: colors.primary }]}>{s.count}x</Text>
               </View>
             </View>
           ))
         )}
       </View>
 
-      <View style={styles.divider} />
+      <View style={[styles.divider, { backgroundColor: colors.divider }]} />
 
       <View>
         <View style={styles.sectionHeader}>
-          <Ionicons name="alert-circle" size={18} color="#EF4444" />
-          <Text style={styles.subtitle}>What You Get Caught With Most</Text>
+          <Ionicons name="alert-circle" size={18} color={colors.error} />
+          <Text style={[styles.subtitle, { color: colors.text }]}>What You Get Caught With Most</Text>
         </View>
         {stats.mostCommonSubsOnMe.length === 0 ? (
-          <Text style={styles.empty}>No data yet. Keep training!</Text>
+          <Text style={[styles.empty, { color: colors.textTertiary }]}>No data yet. Keep training!</Text>
         ) : (
           stats.mostCommonSubsOnMe.map((s, idx) => (
             <View key={s.name} style={styles.insightRow}>
-              <View style={[styles.rankBadge, { backgroundColor: '#EF444422' }]}>
-                <Text style={[styles.rankText, { color: '#EF4444' }]}>#{idx + 1}</Text>
+              <View style={[styles.rankBadge, { backgroundColor: colors.errorLight }]}>
+                <Text style={[styles.rankText, { color: colors.error }]}>#{idx + 1}</Text>
               </View>
-              <Text style={styles.insightText}>{s.name}</Text>
-              <View style={[styles.countBadge, { backgroundColor: '#FEE2E2' }]}>
-                <Text style={[styles.countText, { color: '#EF4444' }]}>{s.count}x</Text>
+              <Text style={[styles.insightText, { color: colors.text }]}>{s.name}</Text>
+              <View style={[styles.countBadge, { backgroundColor: colors.errorLight }]}>
+                <Text style={[styles.countText, { color: colors.error }]}>{s.count}x</Text>
               </View>
             </View>
           ))
         )}
         {stats.mostCommonSubsOnMe.length > 0 && (
-          <View style={styles.tipBox}>
-            <Ionicons name="bulb" size={16} color="#F59E0B" />
-            <Text style={styles.tipText}>
+          <View style={[styles.tipBox, { backgroundColor: colors.warningLight }]}>
+            <Ionicons name="bulb" size={16} color={colors.warning} />
+            <Text style={[styles.tipText, { color: colors.text }]}>
               Focus on defending {stats.mostCommonSubsOnMe[0].name}. Check the technique library for escapes!
             </Text>
           </View>
@@ -117,7 +165,6 @@ const styles = StyleSheet.create({
   collapsedButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
     borderRadius: 14,
     padding: 16,
     marginTop: 16,
@@ -129,11 +176,9 @@ const styles = StyleSheet.create({
   collapsedButtonText: {
     flex: 1,
     fontSize: 16,
-    fontWeight: '700',
-    color: '#374151'
+    fontWeight: '700'
   },
   card: {
-    backgroundColor: '#fff',
     borderRadius: 14,
     padding: 16,
     marginTop: 16,
@@ -155,26 +200,22 @@ const styles = StyleSheet.create({
   },
   statBox: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
     borderRadius: 10,
     padding: 12,
     alignItems: 'center'
   },
   statNumber: {
     fontSize: 24,
-    fontWeight: '800',
-    color: '#2563EB'
+    fontWeight: '800'
   },
   statLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#6B7280',
     marginTop: 4,
     textAlign: 'center'
   },
   divider: {
     height: 1,
-    backgroundColor: '#E5E7EB',
     marginVertical: 16
   },
   sectionHeader: {
@@ -183,7 +224,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 12
   },
-  subtitle: { fontSize: 16, fontWeight: '800', color: '#374151' },
+  subtitle: { fontSize: 16, fontWeight: '800' },
   insightRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -204,29 +245,24 @@ const styles = StyleSheet.create({
   insightText: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '700',
-    color: '#374151'
+    fontWeight: '700'
   },
   countBadge: {
-    backgroundColor: '#EFF6FF',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8
   },
   countText: {
     fontSize: 13,
-    fontWeight: '800',
-    color: '#2563EB'
+    fontWeight: '800'
   },
   empty: {
-    color: '#9CA3AF',
     fontSize: 14,
     fontStyle: 'italic'
   },
   tipBox: {
     flexDirection: 'row',
     gap: 8,
-    backgroundColor: '#FEF3C7',
     padding: 12,
     borderRadius: 10,
     marginTop: 12
@@ -234,7 +270,10 @@ const styles = StyleSheet.create({
   tipText: {
     flex: 1,
     fontSize: 13,
-    color: '#92400E',
     lineHeight: 18
+  },
+  adLabel: {
+    fontSize: 13,
+    fontWeight: '700'
   }
 });

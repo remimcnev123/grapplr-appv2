@@ -2,6 +2,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '@/components/ThemeContext';
 import { ProfileHeader } from '@/components/ProfileHeader';
 import { StatGrid } from '@/components/StatGrid';
 import { FocusCard } from '@/components/FocusCard';
@@ -9,6 +10,7 @@ import { PremiumCard } from '@/components/PremiumCard';
 import { useUser } from '@/components/UserContext';
 
 function EditProfileModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
   const { profile, updateProfile } = useUser();
   const [name, setName] = useState(profile.name);
   const [belt, setBelt] = useState(profile.belt);
@@ -22,61 +24,65 @@ function EditProfileModal({ visible, onClose }: { visible: boolean; onClose: () 
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={styles.modalContainer} edges={['top']}>
+      <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]} edges={['top']}>
         <View style={styles.modalHeader}>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Text style={styles.cancelText}>Cancel</Text>
+            <Text style={[styles.cancelText, { color: colors.textSecondary }]}>Cancel</Text>
           </TouchableOpacity>
-          <Text style={styles.modalTitle}>Edit Profile</Text>
+          <Text style={[styles.modalTitle, { color: colors.text }]}>Edit Profile</Text>
           <TouchableOpacity onPress={handleSave} style={styles.saveBtn}>
-            <Text style={styles.saveText}>Save</Text>
+            <Text style={[styles.saveText, { color: colors.primary }]}>Save</Text>
           </TouchableOpacity>
         </View>
 
         <ScrollView style={styles.modalContent}>
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Name</Text>
+            <Text style={[styles.label, { color: colors.text }]}>Name</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: colors.card, color: colors.text }]}
               value={name}
               onChangeText={setName}
               placeholder="Your name"
+              placeholderTextColor={colors.textTertiary}
             />
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Belt</Text>
+            <Text style={[styles.label, { color: colors.text }]}>Belt</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: colors.card, color: colors.text }]}
               value={belt}
               onChangeText={setBelt}
               placeholder="e.g., White Belt - 2 Stripes"
+              placeholderTextColor={colors.textTertiary}
             />
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Gym</Text>
+            <Text style={[styles.label, { color: colors.text }]}>Gym</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: colors.card, color: colors.text }]}
               value={gym}
               onChangeText={setGym}
               placeholder="Your gym name"
+              placeholderTextColor={colors.textTertiary}
             />
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Location</Text>
+            <Text style={[styles.label, { color: colors.text }]}>Location</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: colors.card, color: colors.text }]}
               value={location}
               onChangeText={setLocation}
               placeholder="City or area"
+              placeholderTextColor={colors.textTertiary}
             />
           </View>
 
-          <View style={styles.tipCard}>
-            <Ionicons name="information-circle" size={20} color="#2563EB" />
-            <Text style={styles.tipText}>Your profile information is visible to other users in the community and challenges.</Text>
+          <View style={[styles.tipCard, { backgroundColor: colors.primary + '22' }]}>
+            <Ionicons name="information-circle" size={20} color={colors.primary} />
+            <Text style={[styles.tipText, { color: colors.primary }]}>Your profile information is visible to other users in the community and challenges.</Text>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -85,6 +91,7 @@ function EditProfileModal({ visible, onClose }: { visible: boolean; onClose: () 
 }
 
 export default function ProfileScreen() {
+  const { colors } = useTheme();
   const [showEditModal, setShowEditModal] = useState(false);
 
   const handlePremiumPress = () => {
@@ -99,11 +106,11 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Profile</Text>
-        <TouchableOpacity onPress={() => setShowEditModal(true)} style={styles.editBtn}>
-          <Ionicons name="create-outline" size={24} color="#2563EB" />
+        <Text style={[styles.title, { color: colors.text }]}>Profile</Text>
+        <TouchableOpacity onPress={() => setShowEditModal(true)} style={[styles.editBtn, { backgroundColor: colors.primary + '22' }]}>
+          <Ionicons name="create-outline" size={24} color={colors.primary} />
         </TouchableOpacity>
       </View>
 

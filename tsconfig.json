@@ -19,6 +19,15 @@
       "@/data/*": [
         "data/*"
       ],
+      "@/database/*": [
+        "database/*"
+      ],
+      "@/hooks/*": [
+        "hooks/*"
+      ],
+      "@/lib/*": [
+        "lib/*"
+      ],
       "@/theme/*": [
         "theme/*"
       ],

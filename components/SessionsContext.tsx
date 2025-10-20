@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
+import { getAllSessions, addSession as dbAddSession, Session as DBSession } from '@/database/sessionsService';
+import { openDatabase } from '@/database/db';
 
 export type SubmissionName =
   | 'Armbar'
@@ -14,30 +16,36 @@ export type SubmissionName =
   | 'Other';
 
 export type Roll = {
-  partner: string;
-  scoreUs: number;
-  scoreThem: number;
-  submissionsByMe: SubmissionName[];
-  submissionsOnMe: SubmissionName[];
+  id: number;
+  opponentName: string;
+  opponentBelt: string;
+  result: 'win' | 'loss' | 'draw';
+  submissionsByMe: string[];
+  submissionsOnMe: string[];
+  notes?: string;
 };
 
 export type Session = {
-  id: string;
+  id: number;
   dateISO: string;
-  durationMin: number;
-  rounds: number;
+  dateDisplay: string;
+  durationMinutes: number;
+  gym: string;
+  sessionType: string;
   focusAreas: string[];
-  notes?: string;
   rolls: Roll[];
+  notes?: string;
 };
 
 export type SessionsContextType = {
   sessions: Session[];
-  addSession: (s: Session) => void;
+  addSession: (s: Omit<Session, 'id'>) => Promise<void>;
+  refreshSessions: () => Promise<void>;
+  isLoading: boolean;
   stats: {
     totalSessions: number;
-    mostCommonSubsByMe: { name: SubmissionName; count: number }[];
-    mostCommonSubsOnMe: { name: SubmissionName; count: number }[];
+    mostCommonSubsByMe: { name: string; count: number }[];
+    mostCommonSubsOnMe: { name: string; count: number }[];
     streakDays: number;
     totalDurationThisMonth: number;
     totalDurationAllTime: number;
@@ -49,13 +57,59 @@ const SessionsContext = createContext<SessionsContextType | undefined>(undefined
 
 export function SessionsProvider({ children }: { children: React.ReactNode }) {
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const addSession = (s: Session) => setSessions(prev => [s, ...prev]);
+  // Initialize database and load sessions on mount
+  useEffect(() => {
+    let mounted = true;
+    
+    const init = async () => {
+      try {
+        await openDatabase();
+        const loadedSessions = await getAllSessions();
+        if (mounted) {
+          setSessions(loadedSessions);
+          setIsLoading(false);
+        }
+      } catch (error) {
+        console.error('Failed to load sessions:', error);
+        if (mounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+    
+    init();
+    
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const addSession = async (s: Omit<Session, 'id'>) => {
+    try {
+      const newId = await dbAddSession(s);
+      const newSession = { ...s, id: newId };
+      setSessions(prev => [newSession, ...prev]);
+    } catch (error) {
+      console.error('Failed to add session:', error);
+      throw error;
+    }
+  };
+
+  const refreshSessions = async () => {
+    try {
+      const loadedSessions = await getAllSessions();
+      setSessions(loadedSessions);
+    } catch (error) {
+      console.error('Failed to refresh sessions:', error);
+    }
+  };
 
   const stats = useMemo(() => {
     // Submission counts - by me
-    const countsByMe = new Map<SubmissionName, number>();
-    const countsOnMe = new Map<SubmissionName, number>();
+    const countsByMe = new Map<string, number>();
+    const countsOnMe = new Map<string, number>();
     
     for (const s of sessions) {
       for (const r of s.rolls) {
@@ -110,10 +164,10 @@ export function SessionsProvider({ children }: { children: React.ReactNode }) {
         const d = new Date(s.dateISO);
         return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
       })
-      .reduce((sum, s) => sum + s.durationMin, 0);
+      .reduce((sum, s) => sum + s.durationMinutes, 0);
 
     // Total duration all time
-    const totalDurationAllTime = sessions.reduce((sum, s) => sum + s.durationMin, 0);
+    const totalDurationAllTime = sessions.reduce((sum, s) => sum + s.durationMinutes, 0);
 
     // Top focus areas by frequency
     const focusCounts = new Map<string, number>();
@@ -138,7 +192,7 @@ export function SessionsProvider({ children }: { children: React.ReactNode }) {
     };
   }, [sessions]);
 
-  const value: SessionsContextType = { sessions, addSession, stats };
+  const value: SessionsContextType = { sessions, addSession, refreshSessions, isLoading, stats };
   return <SessionsContext.Provider value={value}>{children}</SessionsContext.Provider>;
 }
 

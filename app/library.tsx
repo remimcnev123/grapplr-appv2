@@ -4,16 +4,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '@/components/ThemeContext';
 import { TECHNIQUES, CATEGORIES, Technique } from '@/data/techniques';
 
 function TechniqueDetailModal({ technique, visible, onClose }: { technique: Technique | null; visible: boolean; onClose: () => void }) {
+  const { colors } = useTheme();
   if (!technique) return null;
 
   const category = CATEGORIES.find(c => c.name === technique.category);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={styles.modalContainer} edges={['top']}>
+      <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]} edges={['top']}>
         <View style={styles.modalHeader}>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
             <Ionicons name="close" size={28} color="#374151" />
@@ -66,6 +68,7 @@ function TechniqueDetailModal({ technique, visible, onClose }: { technique: Tech
 }
 
 export default function LibraryScreen() {
+  const { colors } = useTheme();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedTechnique, setSelectedTechnique] = useState<Technique | null>(null);
 
@@ -77,25 +80,25 @@ export default function LibraryScreen() {
     : [];
 
   return (
-    <LinearGradient colors={['#FEF3C7', '#F8FAFC']} style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
           {selectedCategory ? (
             <>
-              <TouchableOpacity onPress={() => setSelectedCategory(null)} style={styles.backButton}>
-                <Ionicons name="arrow-back" size={24} color="#374151" />
+              <TouchableOpacity onPress={() => setSelectedCategory(null)} style={[styles.backButton, { backgroundColor: colors.card }]}>
+                <Ionicons name="arrow-back" size={24} color={colors.text} />
               </TouchableOpacity>
-              <Text style={styles.title}>{selectedCategory}</Text>
+              <Text style={[styles.title, { color: colors.text }]}>{selectedCategory}</Text>
               <View style={{ width: 40 }} />
             </>
           ) : (
             <>
               <View>
-                <Text style={styles.title}>Technique Library</Text>
-                <Text style={styles.subtitle}>{TECHNIQUES.length} techniques to master</Text>
+                <Text style={[styles.title, { color: colors.text }]}>Technique Library</Text>
+                <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{TECHNIQUES.length} techniques to master</Text>
               </View>
-              <TouchableOpacity style={styles.searchButton}>
-                <Ionicons name="search" size={20} color="#F59E0B" />
+              <TouchableOpacity style={[styles.searchButton, { backgroundColor: colors.primary + '22', borderColor: colors.primary + '44' }]}>
+                <Ionicons name="search" size={20} color={colors.primary} />
               </TouchableOpacity>
             </>
           )}
@@ -109,17 +112,17 @@ export default function LibraryScreen() {
               return (
                 <TouchableOpacity
                   key={category.name}
-                  style={styles.categoryCard}
+                  style={[styles.categoryCard, { backgroundColor: colors.card }]}
                   onPress={() => setSelectedCategory(category.name)}
                 >
                   <View style={[styles.iconCircle, { backgroundColor: category.color + '22' }]}>
                     <Ionicons name={category.icon as any} size={28} color={category.color} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.categoryName}>{category.name}</Text>
-                    <Text style={styles.categoryCount}>{count} techniques</Text>
+                    <Text style={[styles.categoryName, { color: colors.text }]}>{category.name}</Text>
+                    <Text style={[styles.categoryCount, { color: colors.textSecondary }]}>{count} techniques</Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={24} color="#9CA3AF" />
+                  <Ionicons name="chevron-forward" size={24} color={colors.textTertiary} />
                 </TouchableOpacity>
               );
             })}
@@ -139,17 +142,17 @@ export default function LibraryScreen() {
               return (
                 <TouchableOpacity
                   key={technique.id}
-                  style={[styles.techniqueCard, { borderLeftWidth: 5, borderLeftColor: borderColor }]}
+                  style={[styles.techniqueCard, { backgroundColor: colors.card, borderLeftWidth: 5, borderLeftColor: borderColor }]}
                   onPress={() => setSelectedTechnique(technique)}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.techniqueName2}>{technique.name}</Text>
+                    <Text style={[styles.techniqueName2, { color: colors.text }]}>{technique.name}</Text>
                     <View style={[styles.difficultyBadge2, { backgroundColor: borderColor + '22' }]}>
                       <View style={[styles.difficultyDot, { backgroundColor: borderColor }]} />
                       <Text style={[styles.difficultyText2, { color: borderColor }]}>{technique.difficulty}</Text>
                     </View>
                   </View>
-                  <Ionicons name="chevron-forward" size={24} color="#9CA3AF" />
+                  <Ionicons name="chevron-forward" size={24} color={colors.textTertiary} />
                 </TouchableOpacity>
               );
             })}
@@ -163,7 +166,7 @@ export default function LibraryScreen() {
           onClose={() => setSelectedTechnique(null)}
         />
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 }
 

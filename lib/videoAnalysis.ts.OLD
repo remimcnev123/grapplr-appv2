@@ -1,0 +1,185 @@
+// Video Analysis with MediaPipe - Extract frames and analyze poses
+
+import * as VideoThumbnails from 'expo-video-thumbnails';
+// @ts-ignore - Type definitions may not be found but package is installed
+import * as ImageManipulator from 'expo-image-manipulator';
+import { initializePoseDetector, analyzePoseForTechnique } from './poseDetection';
+import { TechniqueAnalysis } from './techniqueAnalysis';
+import * as FileSystem from 'expo-file-system';
+
+/**
+ * Extract a single frame from video at specific time
+ */
+export async function extractVideoFrame(
+  videoUri: string,
+  timeInSeconds: number = 2
+): Promise<string> {
+  try {
+    const { uri } = await VideoThumbnails.getThumbnailAsync(videoUri, {
+      time: timeInSeconds * 1000, // Convert to milliseconds
+      quality: 0.8,
+    });
+    return uri;
+  } catch (error) {
+    console.error('Failed to extract video frame:', error);
+    throw error;
+  }
+}
+
+/**
+ * Extract multiple frames from video
+ */
+export async function extractMultipleFrames(
+  videoUri: string,
+  frameCount: number = 3
+): Promise<string[]> {
+  const frames: string[] = [];
+  
+  try {
+    // Extract frames at evenly spaced intervals
+    // Assuming 10-second video, extract at 2s, 5s, 8s
+    const times = [2, 5, 8].slice(0, frameCount);
+    
+    for (const time of times) {
+      const frameUri = await extractVideoFrame(videoUri, time);
+      frames.push(frameUri);
+    }
+    
+    return frames;
+  } catch (error) {
+    console.error('Failed to extract multiple frames:', error);
+    // Return at least one frame
+    if (frames.length > 0) return frames;
+    throw error;
+  }
+}
+
+/**
+ * Convert image URI to tensor format for TensorFlow
+ */
+async function prepareImageForAnalysis(imageUri: string): Promise<any> {
+  try {
+    // Resize image to optimal size for pose detection (256x256 for MoveNet Lightning)
+    const manipResult = await ImageManipulator.manipulateAsync(
+      imageUri,
+      [{ resize: { width: 256, height: 256 } }],
+      { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG }
+    );
+    
+    return manipResult.uri;
+  } catch (error) {
+    console.error('Image preparation error:', error);
+    return imageUri; // Return original if manipulation fails
+  }
+}
+
+/**
+ * Analyze video using MediaPipe Pose Detection
+ */
+export async function analyzeVideoWithPose(
+  videoUri: string,
+  techniqueName: string
+): Promise<TechniqueAnalysis> {
+  try {
+    console.log('Initializing pose detector...');
+    await initializePoseDetector();
+    
+    console.log('Extracting video frame...');
+    // Extract middle frame from video
+    const frameUri = await extractVideoFrame(videoUri, 3);
+    
+    console.log('Preparing image for analysis...');
+    const preparedImage = await prepareImageForAnalysis(frameUri);
+    
+    console.log('Analyzing pose...');
+    // For now, we'll pass the URI - in production, convert to proper tensor
+    const analysis = await analyzePoseForTechnique(preparedImage, techniqueName);
+    
+    // Clean up temporary frame
+    try {
+      await FileSystem.deleteAsync(frameUri, { idempotent: true });
+    } catch (e) {
+      // Ignore cleanup errors
+    }
+    
+    return analysis;
+  } catch (error: any) {
+    console.error('Video analysis error:', error);
+    
+    // Return fallback analysis
+    return {
+      technique: techniqueName,
+      score: 65,
+      feedback: [
+        {
+          type: 'improvement',
+          message: '⚠️ Could not analyze video - ' + (error?.message || 'unknown error'),
+        },
+        {
+          type: 'tip',
+          message: '💡 Try recording in better lighting with full body visible',
+        },
+      ],
+      detectedPose: 'Analysis Failed',
+      keyPoints: [],
+      timestamp: new Date().toISOString(),
+      analyzedBy: 'MediaPipe (Error)',
+    };
+  }
+}
+
+/**
+ * Analyze multiple frames and combine results
+ */
+export async function analyzeVideoMultiFrame(
+  videoUri: string,
+  techniqueName: string
+): Promise<TechniqueAnalysis> {
+  try {
+    await initializePoseDetector();
+    
+    console.log('Extracting multiple frames...');
+    const frameUris = await extractMultipleFrames(videoUri, 3);
+    
+    const analyses: TechniqueAnalysis[] = [];
+    
+    for (const frameUri of frameUris) {
+      const preparedImage = await prepareImageForAnalysis(frameUri);
+      const analysis = await analyzePoseForTechnique(preparedImage, techniqueName);
+      analyses.push(analysis);
+      
+      // Clean up frame
+      try {
+        await FileSystem.deleteAsync(frameUri, { idempotent: true });
+      } catch (e) {
+        // Ignore
+      }
+    }
+    
+    // Combine analyses (average score, merge feedback)
+    const avgScore = Math.round(
+      analyses.reduce((sum, a) => sum + a.score, 0) / analyses.length
+    );
+    
+    const allFeedback = analyses.flatMap(a => a.feedback);
+    // Remove duplicates
+    const uniqueFeedback = allFeedback.filter(
+      (item, index, self) =>
+        index === self.findIndex(t => t.message === item.message)
+    );
+    
+    return {
+      technique: techniqueName,
+      score: avgScore,
+      feedback: uniqueFeedback.slice(0, 4), // Keep top 4 pieces of feedback
+      detectedPose: analyses[0].detectedPose,
+      keyPoints: analyses[0].keyPoints,
+      timestamp: new Date().toISOString(),
+      analyzedBy: 'MediaPipe MoveNet (Multi-frame)',
+    };
+  } catch (error) {
+    console.error('Multi-frame analysis error:', error);
+    // Fallback to single frame
+    return analyzeVideoWithPose(videoUri, techniqueName);
+  }
+}

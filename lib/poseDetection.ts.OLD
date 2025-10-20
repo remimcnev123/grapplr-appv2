@@ -1,0 +1,425 @@
+// MediaPipe Pose Detection - 100% Free BJJ Analysis
+// Detects body positions and analyzes BJJ techniques
+
+import * as tf from '@tensorflow/tfjs';
+import '@tensorflow/tfjs-react-native';
+import * as poseDetection from '@tensorflow-models/pose-detection';
+import { TechniqueAnalysis, TechniqueFeedback } from './techniqueAnalysis';
+
+let detector: poseDetection.PoseDetector | null = null;
+let isInitialized = false;
+
+/**
+ * Initialize TensorFlow and pose detector
+ */
+export async function initializePoseDetector(): Promise<void> {
+  if (isInitialized) return;
+
+  try {
+    console.log('Initializing TensorFlow...');
+    await tf.ready();
+    
+    console.log('Loading MoveNet model...');
+    const model = poseDetection.SupportedModels.MoveNet;
+    detector = await poseDetection.createDetector(model, {
+      modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
+      enableSmoothing: true,
+    });
+    
+    isInitialized = true;
+    console.log('Pose detector initialized successfully!');
+  } catch (error) {
+    console.error('Failed to initialize pose detector:', error);
+    throw error;
+  }
+}
+
+/**
+ * Keypoint indices for MoveNet
+ */
+const KEYPOINT_INDICES = {
+  nose: 0,
+  left_eye: 1,
+  right_eye: 2,
+  left_ear: 3,
+  right_ear: 4,
+  left_shoulder: 5,
+  right_shoulder: 6,
+  left_elbow: 7,
+  right_elbow: 8,
+  left_wrist: 9,
+  right_wrist: 10,
+  left_hip: 11,
+  right_hip: 12,
+  left_knee: 13,
+  right_knee: 14,
+  left_ankle: 15,
+  right_ankle: 16,
+};
+
+/**
+ * Calculate angle between three points
+ */
+function calculateAngle(
+  point1: { x: number; y: number },
+  point2: { x: number; y: number },
+  point3: { x: number; y: number }
+): number {
+  const radians =
+    Math.atan2(point3.y - point2.y, point3.x - point2.x) -
+    Math.atan2(point1.y - point2.y, point1.x - point2.x);
+  let angle = Math.abs((radians * 180.0) / Math.PI);
+  if (angle > 180.0) {
+    angle = 360 - angle;
+  }
+  return angle;
+}
+
+/**
+ * Calculate distance between two points
+ */
+function calculateDistance(
+  point1: { x: number; y: number },
+  point2: { x: number; y: number }
+): number {
+  return Math.sqrt(Math.pow(point2.x - point1.x, 2) + Math.pow(point2.y - point1.y, 2));
+}
+
+/**
+ * Analyze Guard Position
+ */
+function analyzeGuardPosition(keypoints: any[]): {
+  score: number;
+  feedback: TechniqueFeedback[];
+} {
+  const leftHip = keypoints[KEYPOINT_INDICES.left_hip];
+  const rightHip = keypoints[KEYPOINT_INDICES.right_hip];
+  const leftKnee = keypoints[KEYPOINT_INDICES.left_knee];
+  const rightKnee = keypoints[KEYPOINT_INDICES.right_knee];
+  const leftShoulder = keypoints[KEYPOINT_INDICES.left_shoulder];
+  const rightShoulder = keypoints[KEYPOINT_INDICES.right_shoulder];
+
+  const feedback: TechniqueFeedback[] = [];
+  let score = 0;
+
+  // Check if all keypoints are visible with good confidence
+  const avgConfidence = keypoints.reduce((sum, kp) => sum + (kp.score || 0), 0) / keypoints.length;
+  
+  if (avgConfidence < 0.3) {
+    feedback.push({
+      type: 'improvement',
+      message: '⚠️ Position not clearly visible - adjust camera angle',
+    });
+    score += 20;
+  } else {
+    // Check knee width (guard should be open)
+    const kneeWidth = calculateDistance(leftKnee, rightKnee);
+    const hipWidth = calculateDistance(leftHip, rightHip);
+
+    if (kneeWidth > hipWidth * 1.3) {
+      feedback.push({
+        type: 'good',
+        message: '✅ Good knee spacing - maintaining proper guard width',
+      });
+      score += 35;
+    } else {
+      feedback.push({
+        type: 'improvement',
+        message: '⚠️ Knees too narrow - spread them wider for better control',
+      });
+      score += 15;
+    }
+
+    // Check hip elevation (hips should be off ground in active guard)
+    const avgHipY = (leftHip.y + rightHip.y) / 2;
+    const avgShoulderY = (leftShoulder.y + rightShoulder.y) / 2;
+
+    if (avgHipY < avgShoulderY * 0.9) {
+      feedback.push({
+        type: 'good',
+        message: '✅ Good hip elevation - staying mobile',
+      });
+      score += 35;
+    } else {
+      feedback.push({
+        type: 'improvement',
+        message: '⚠️ Lift your hips more - do not stay flat',
+      });
+      score += 15;
+    }
+
+    // Check shoulder alignment
+    const shoulderWidth = calculateDistance(leftShoulder, rightShoulder);
+    if (shoulderWidth > hipWidth * 0.7) {
+      feedback.push({
+        type: 'good',
+        message: '✅ Good shoulder positioning and posture',
+      });
+      score += 30;
+    } else {
+      feedback.push({
+        type: 'improvement',
+        message: '⚠️ Keep your chest open and shoulders back',
+      });
+      score += 20;
+    }
+  }
+
+  feedback.push({
+    type: 'tip',
+    message: '💡 Keep your hips mobile and constantly adjust your angle',
+  });
+
+  return { score: Math.min(score, 100), feedback };
+}
+
+/**
+ * Analyze Armbar Position
+ */
+function analyzeArmbar(keypoints: any[]): {
+  score: number;
+  feedback: TechniqueFeedback[];
+} {
+  const leftShoulder = keypoints[KEYPOINT_INDICES.left_shoulder];
+  const leftElbow = keypoints[KEYPOINT_INDICES.left_elbow];
+  const leftWrist = keypoints[KEYPOINT_INDICES.left_wrist];
+  const leftHip = keypoints[KEYPOINT_INDICES.left_hip];
+  const leftKnee = keypoints[KEYPOINT_INDICES.left_knee];
+
+  const feedback: TechniqueFeedback[] = [];
+  let score = 0;
+
+  // Check arm extension angle
+  const armAngle = calculateAngle(leftShoulder, leftElbow, leftWrist);
+  
+  if (armAngle > 150) {
+    feedback.push({
+      type: 'good',
+      message: '✅ Excellent arm extension - good control',
+    });
+    score += 40;
+  } else if (armAngle > 120) {
+    feedback.push({
+      type: 'improvement',
+      message: '⚠️ Extend the arm more - currently at ' + Math.round(armAngle) + '°',
+    });
+    score += 25;
+  } else {
+    feedback.push({
+      type: 'improvement',
+      message: '⚠️ Arm not extended enough - break their posture more',
+    });
+    score += 15;
+  }
+
+  // Check hip position (should be high)
+  if (leftHip.y < leftShoulder.y) {
+    feedback.push({
+      type: 'good',
+      message: '✅ Good hip elevation - driving pressure',
+    });
+    score += 30;
+  } else {
+    feedback.push({
+      type: 'improvement',
+      message: '⚠️ Hips need to be higher for more leverage',
+    });
+    score += 15;
+  }
+
+  // Check knee position
+  const kneeAngle = calculateAngle(leftHip, leftKnee, { x: leftKnee.x, y: leftKnee.y + 100 });
+  if (kneeAngle < 45) {
+    feedback.push({
+      type: 'good',
+      message: '✅ Good knee pinch - maintaining control',
+    });
+    score += 30;
+  } else {
+    feedback.push({
+      type: 'improvement',
+      message: '⚠️ Pinch your knees tighter together',
+    });
+    score += 20;
+  }
+
+  feedback.push({
+    type: 'tip',
+    message: '💡 Pull wrist down while driving hips up simultaneously',
+  });
+
+  return { score: Math.min(score, 100), feedback };
+}
+
+/**
+ * Analyze Triangle Choke
+ */
+function analyzeTriangle(keypoints: any[]): {
+  score: number;
+  feedback: TechniqueFeedback[];
+} {
+  const leftHip = keypoints[KEYPOINT_INDICES.left_hip];
+  const rightHip = keypoints[KEYPOINT_INDICES.right_hip];
+  const leftKnee = keypoints[KEYPOINT_INDICES.left_knee];
+  const rightKnee = keypoints[KEYPOINT_INDICES.right_knee];
+  const leftShoulder = keypoints[KEYPOINT_INDICES.left_shoulder];
+  const rightShoulder = keypoints[KEYPOINT_INDICES.right_shoulder];
+
+  const feedback: TechniqueFeedback[] = [];
+  let score = 0;
+
+  // Check angle (should be perpendicular)
+  const hipAngle = Math.atan2(rightHip.y - leftHip.y, rightHip.x - leftHip.x) * (180 / Math.PI);
+  const shoulderAngle = Math.atan2(rightShoulder.y - leftShoulder.y, rightShoulder.x - leftShoulder.x) * (180 / Math.PI);
+  
+  const angleDiff = Math.abs(hipAngle - shoulderAngle);
+  
+  if (angleDiff > 70 && angleDiff < 110) {
+    feedback.push({
+      type: 'good',
+      message: '✅ Excellent angle - perpendicular to opponent',
+    });
+    score += 40;
+  } else {
+    feedback.push({
+      type: 'improvement',
+      message: '⚠️ Cut more angle - get closer to 90 degrees',
+    });
+    score += 20;
+  }
+
+  // Check leg position
+  const legDistance = calculateDistance(leftKnee, rightKnee);
+  const hipDistance = calculateDistance(leftHip, rightHip);
+  
+  if (legDistance < hipDistance * 1.2) {
+    feedback.push({
+      type: 'good',
+      message: '✅ Good leg lock - triangle secured',
+    });
+    score += 35;
+  } else {
+    feedback.push({
+      type: 'improvement',
+      message: '⚠️ Lock your legs tighter - shin over shin',
+    });
+    score += 20;
+  }
+
+  // Check hip elevation
+  const avgHipY = (leftHip.y + rightHip.y) / 2;
+  const avgShoulderY = (leftShoulder.y + rightShoulder.y) / 2;
+  
+  if (avgHipY < avgShoulderY) {
+    feedback.push({
+      type: 'good',
+      message: '✅ Good hip lift - creating pressure',
+    });
+    score += 25;
+  } else {
+    feedback.push({
+      type: 'improvement',
+      message: '⚠️ Lift your hips higher while pulling head down',
+    });
+    score += 15;
+  }
+
+  feedback.push({
+    type: 'tip',
+    message: '💡 Pull head and lift hips simultaneously for the finish',
+  });
+
+  return { score: Math.min(score, 100), feedback };
+}
+
+/**
+ * Analyze technique based on detected pose
+ */
+export async function analyzePoseForTechnique(
+  imageData: any,
+  techniqueName: string
+): Promise<TechniqueAnalysis> {
+  if (!detector) {
+    await initializePoseDetector();
+  }
+
+  try {
+    // Detect poses in the image
+    const poses = await detector!.estimatePoses(imageData);
+
+    if (poses.length === 0) {
+      return {
+        technique: techniqueName,
+        score: 50,
+        feedback: [
+          {
+            type: 'improvement',
+            message: '⚠️ Could not detect body position - ensure you are fully visible in frame',
+          },
+          {
+            type: 'tip',
+            message: '💡 Try recording from a side angle with better lighting',
+          },
+        ],
+        detectedPose: 'Not Detected',
+        keyPoints: [],
+        timestamp: new Date().toISOString(),
+        analyzedBy: 'MediaPipe Pose Detection',
+      };
+    }
+
+    const pose = poses[0];
+    const keypoints = pose.keypoints;
+
+    // Analyze based on technique type
+    let result: { score: number; feedback: TechniqueFeedback[] };
+
+    if (techniqueName.toLowerCase().includes('guard')) {
+      result = analyzeGuardPosition(keypoints);
+    } else if (techniqueName.toLowerCase().includes('armbar')) {
+      result = analyzeArmbar(keypoints);
+    } else if (techniqueName.toLowerCase().includes('triangle')) {
+      result = analyzeTriangle(keypoints);
+    } else {
+      // Generic analysis
+      const avgConfidence = keypoints.reduce((sum: number, kp: any) => sum + (kp.score || 0), 0) / keypoints.length;
+      result = {
+        score: Math.round(avgConfidence * 100),
+        feedback: [
+          {
+            type: 'good',
+            message: '✅ Body position detected successfully',
+          },
+          {
+            type: 'improvement',
+            message: '⚠️ Keep practicing - focus on fundamental positioning',
+          },
+          {
+            type: 'tip',
+            message: '💡 Record from different angles to improve analysis',
+          },
+        ],
+      };
+    }
+
+    return {
+      technique: techniqueName,
+      score: result.score,
+      feedback: result.feedback,
+      detectedPose: `${poses.length} person(s) detected`,
+      keyPoints: keypoints.map((kp: any) => `${kp.name}: ${(kp.score * 100).toFixed(0)}%`),
+      timestamp: new Date().toISOString(),
+      analyzedBy: 'MediaPipe MoveNet (On-Device AI)',
+    };
+  } catch (error) {
+    console.error('Pose analysis error:', error);
+    throw error;
+  }
+}
+
+/**
+ * Get pose detector status
+ */
+export function isPoseDetectorReady(): boolean {
+  return isInitialized && detector !== null;
+}

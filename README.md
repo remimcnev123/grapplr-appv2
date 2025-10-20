@@ -1,39 +1,40 @@
-# Grapplr (Expo + Expo Router)
+# Grapplr - BJJ Training Tracker
 
-A starter for your Jiu Jitsu social and training tracker app inspired by your VibeCode designs.
-
-## Run locally
-
-1. Install Node 18+ and `npm i -g expo-cli` (optional).
-2. Install deps:
+## Quick Start
 
 ```bash
 npm install
+
+# Add OpenAI API key to .env file (see OPENAI_SETUP.md)
+cp .env.example .env
+# Edit .env and add your OpenAI API key
+
+npm start
+# Scan QR code with Expo Go
 ```
 
-3. Start Expo:
+## Features
 
-```bash
-npm run start
-```
+- **AI Analysis** (OpenAI GPT-4o Vision)
+  - Analyze general rolls or specific techniques
+  - Detailed feedback on positioning, movement, and execution
+  - Score + improvement suggestions
+  - Full analysis history
+- Authentication (email + social login)
+- Dark mode
+- Session logging & tracking
+- Community feed
+- Profile & analytics
+- Subscriptions (RevenueCat - disabled until publishing)
 
-Open on iOS/Android with Expo Go.
+## Key Files
 
-## Structure
+- **`OPENAI_SETUP.md`** - AI analysis setup (required)
+- `DEVELOPMENT_ROADMAP.md` - What to build next
+- `REVENUECAT_SETUP.md` - Subscription setup (when ready)
+- `SOCIAL_LOGIN_SETUP.md` - OAuth configuration
+- `STORAGE_IMPLEMENTATION.md` - Database details
 
-- `app/_layout.tsx` bottom tab navigation.
-- `app/index.tsx` Dashboard.
-- `app/library.tsx` Technique Library.
-- `app/community.tsx` Community feed.
-- `app/leaderboard.tsx` Leaderboard.
-- `app/profile.tsx` Profile (same as dashboard for now).
-- `app/log-session.tsx` Simple logging form.
-- `components/*` Reusable UI blocks.
-- `data/mock.ts` Mock seed data.
+## Publishing
 
-## Next steps
-
-- Hook up storage (Expo SQLite or Supabase) for sessions and users.
-- Add geo + matchmaking (Expo Location + backend).
-- Add subscriptions (Stripe + RevenueCat).
-- Prototype AI analysis pipeline (MediaPipe/MoveNet + serverless LLM prompt).
+Currently free to test without App Store/Play Console. Enable subscriptions when ready to launch.

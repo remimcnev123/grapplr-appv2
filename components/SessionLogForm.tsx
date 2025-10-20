@@ -54,12 +54,12 @@ export function SessionLogForm({ fullPage, onComplete }: { fullPage?: boolean; o
 
   // Roll form state
   const [partner, setPartner] = useState('');
+  const [partnerBelt, setPartnerBelt] = useState('White');
+  const [result, setResult] = useState<'win' | 'loss' | 'draw'>('draw');
   const [showMembersList, setShowMembersList] = useState(false);
-  const [scoreUs, setScoreUs] = useState('0');
-  const [scoreThem, setScoreThem] = useState('0');
-  const [subsByMe, setSubsByMe] = useState<SubmissionName[]>([]);
-  const [subsOnMe, setSubsOnMe] = useState<SubmissionName[]>([]);
-  const [rolls, setRolls] = useState<Roll[]>([]);
+  const [subsByMe, setSubsByMe] = useState<string[]>([]);
+  const [subsOnMe, setSubsOnMe] = useState<string[]>([]);
+  const [rolls, setRolls] = useState<Omit<Roll, 'id'>[]>([]);
 
   const filteredMembers = gymMembers.filter(m => 
     m.name.toLowerCase().includes(partner.toLowerCase())
@@ -71,7 +71,7 @@ export function SessionLogForm({ fullPage, onComplete }: { fullPage?: boolean; o
     setFocusAreas(prev => (prev.includes(area) ? prev.filter(a => a !== area) : [...prev, area]));
   };
 
-  const toggleSub = (name: SubmissionName, mine: boolean) => {
+  const toggleSub = (name: string, mine: boolean) => {
     if (mine) {
       setSubsByMe(prev => (prev.includes(name) ? prev.filter(s => s !== name) : [...prev, name]));
     } else {
@@ -81,33 +81,46 @@ export function SessionLogForm({ fullPage, onComplete }: { fullPage?: boolean; o
 
   const addRoll = () => {
     if (!canAddRoll) return;
-    const r: Roll = {
-      partner: partner.trim(),
-      scoreUs: Number(scoreUs) || 0,
-      scoreThem: Number(scoreThem) || 0,
+    const r: Omit<Roll, 'id'> = {
+      opponentName: partner.trim(),
+      opponentBelt: partnerBelt,
+      result,
       submissionsByMe: subsByMe,
       submissionsOnMe: subsOnMe,
     };
     setRolls(prev => [r, ...prev]);
     // reset roll form
     setPartner('');
-    setScoreUs('0');
-    setScoreThem('0');
+    setPartnerBelt('White');
+    setResult('draw');
     setSubsByMe([]);
     setSubsOnMe([]);
   };
 
-  const saveSession = () => {
-    const session: Session = {
-      id: `${Date.now()}`,
-      dateISO: sessionDate.toISOString(),
-      durationMin: Number(duration) || 0,
-      rounds: Number(rounds) || 0,
+  const saveSession = async () => {
+    const dateStr = sessionDate.toLocaleDateString('en-US', { 
+      month: 'short', 
+      day: 'numeric', 
+      year: 'numeric' 
+    });
+    
+    const session: Omit<Session, 'id'> = {
+      dateISO: sessionDate.toISOString().split('T')[0],
+      dateDisplay: dateStr,
+      durationMinutes: Number(duration) || 0,
+      gym: 'Gracie Barra',
+      sessionType: 'Training',
       focusAreas,
       notes: notes.trim() || undefined,
-      rolls,
+      rolls: rolls as Roll[],
     };
-    addSession(session);
+    
+    try {
+      await addSession(session);
+    } catch (error) {
+      console.error('Failed to save session:', error);
+      return;
+    }
     // reset and collapse
     setSessionDate(new Date());
     setDuration('60');
@@ -237,13 +250,21 @@ export function SessionLogForm({ fullPage, onComplete }: { fullPage?: boolean; o
             )}
           </View>
         </View>
-        <View style={[styles.col, { maxWidth: 90 }]}>
-          <Text style={styles.label}>You</Text>
-          <TextInput style={styles.input} keyboardType="numeric" value={scoreUs} onChangeText={setScoreUs} />
+        <View style={[styles.col, { maxWidth: 100 }]}>
+          <Text style={styles.label}>Belt</Text>
+          <TouchableOpacity style={styles.input} onPress={() => {}}>
+            <Text>{partnerBelt}</Text>
+          </TouchableOpacity>
         </View>
-        <View style={[styles.col, { maxWidth: 90 }]}>
-          <Text style={styles.label}>Them</Text>
-          <TextInput style={styles.input} keyboardType="numeric" value={scoreThem} onChangeText={setScoreThem} />
+        <View style={[styles.col, { maxWidth: 100 }]}>
+          <Text style={styles.label}>Result</Text>
+          <TouchableOpacity style={styles.input} onPress={() => {
+            const results: ('win' | 'loss' | 'draw')[] = ['win', 'loss', 'draw'];
+            const currentIndex = results.indexOf(result);
+            setResult(results[(currentIndex + 1) % 3]);
+          }}>
+            <Text>{result.charAt(0).toUpperCase() + result.slice(1)}</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -270,7 +291,7 @@ export function SessionLogForm({ fullPage, onComplete }: { fullPage?: boolean; o
           <Text style={styles.subtitle}>Rolls ({rolls.length})</Text>
           {rolls.map((r, idx) => (
             <View key={idx} style={styles.rollRow}>
-              <Text style={styles.rollText}>{r.partner} · {r.scoreUs}-{r.scoreThem}</Text>
+              <Text style={styles.rollText}>{r.opponentName} ({r.opponentBelt}) · {r.result}</Text>
               <Text style={styles.rollSubText}>Me: {r.submissionsByMe.join(', ') || '—'}</Text>
               <Text style={styles.rollSubText}>On Me: {r.submissionsOnMe.join(', ') || '—'}</Text>
             </View>

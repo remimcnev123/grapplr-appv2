@@ -8,9 +8,11 @@ import { ProfileHeader } from '@/components/ProfileHeader';
 import { StatGrid } from '@/components/StatGrid';
 import { FocusCard } from '@/components/FocusCard';
 import { AnalyticsCard } from '@/components/AnalyticsCard';
+import { useTheme } from '@/components/ThemeContext';
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
 
   const handlePremiumPress = () => {
     Alert.alert(
@@ -24,12 +26,12 @@ export default function DashboardScreen() {
   };
 
   return (
-    <LinearGradient colors={['#DBEAFE', '#F8FAFC']} style={{ flex: 1 }}>
+    <LinearGradient colors={colors.gradient as any} style={{ flex: 1 }}>
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
-          <Text style={styles.title}>Dashboard</Text>
-          <TouchableOpacity onPress={handlePremiumPress} style={styles.premiumButton}>
-            <Ionicons name="flash" size={24} color="#F59E0B" />
+          <Text style={[styles.title, { color: colors.primary }]}>Dashboard</Text>
+          <TouchableOpacity onPress={handlePremiumPress} style={[styles.premiumButton, { backgroundColor: colors.warningLight, borderColor: colors.warning + '40' }]}>
+            <Ionicons name="flash" size={24} color={colors.warning} />
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
@@ -71,16 +73,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, 
     paddingBottom: 12 
   },
-  title: { fontSize: 28, fontWeight: '800', color: '#1E40AF' },
+  title: { fontSize: 28, fontWeight: '800' },
   premiumButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(245, 158, 11, 0.3)'
+    borderWidth: 2
   },
   logSessionButton: {
     marginTop: 16,

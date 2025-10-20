@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { getUserProfile, createUserProfile, updateUserProfile as dbUpdateProfile } from '@/database/userService';
+import { openDatabase } from '@/database/db';
 
 export type UserProfile = {
   name: string;
@@ -24,8 +26,52 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     joinedDate: 'Oct 2025'
   });
 
-  const updateProfile = (updates: Partial<UserProfile>) => {
-    setProfile(prev => ({ ...prev, ...updates }));
+  // Load profile from database on mount
+  useEffect(() => {
+    let mounted = true;
+    
+    const init = async () => {
+      try {
+        await openDatabase();
+        const loadedProfile = await getUserProfile();
+        
+        if (loadedProfile && mounted) {
+          setProfile({
+            name: loadedProfile.name,
+            belt: loadedProfile.belt,
+            gym: loadedProfile.gym,
+            location: loadedProfile.location,
+            joinedDate: loadedProfile.joinedDate
+          });
+        } else if (!loadedProfile && mounted) {
+          // Create default profile if none exists
+          await createUserProfile({
+            name: 'Demo User',
+            belt: 'White Belt - 2 Stripes',
+            gym: 'BJJ London',
+            location: 'London',
+            joinedDate: 'Oct 2025'
+          });
+        }
+      } catch (error) {
+        console.error('Failed to load user profile:', error);
+      }
+    };
+    
+    init();
+    
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const updateProfile = async (updates: Partial<UserProfile>) => {
+    try {
+      await dbUpdateProfile(updates);
+      setProfile(prev => ({ ...prev, ...updates }));
+    } catch (error) {
+      console.error('Failed to update profile:', error);
+    }
   };
 
   const value: UserContextType = { profile, updateProfile };
