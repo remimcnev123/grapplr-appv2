@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert, ActivityIndicator, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/components/AuthContext';
 import { useTheme } from '@/components/ThemeContext';
+import { useUser } from '@/components/UserContext';
 import { router } from 'expo-router';
 
 export default function LoginScreen() {
   const { signIn, signUp, signInWithGoogle, signInWithApple, signInWithFacebook } = useAuth();
   const { colors } = useTheme();
+  const { updateProfile } = useUser();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,12 +31,21 @@ export default function LoginScreen() {
         if (error) {
           Alert.alert('Sign Up Error', error.message);
         } else {
-          Alert.alert('Success', 'Account created! Please check your email to verify.');
+          // Set account type to grappler immediately after signup
+          await updateProfile({ accountType: 'grappler', name });
+          Alert.alert('Success', 'Account created! Welcome to Grapplr', [
+            { text: 'Get Started', onPress: () => router.replace('/') }
+          ]);
         }
       } else {
         const { error } = await signIn(email, password);
         if (error) {
           Alert.alert('Login Error', error.message);
+        } else {
+          // Ensure account type is set to grappler on login
+          await updateProfile({ accountType: 'grappler' });
+          // Navigate to main app
+          router.replace('/');
         }
       }
     } finally {
@@ -65,7 +76,10 @@ export default function LoginScreen() {
         console.error('[Social Login] Error:', result.error);
         Alert.alert('Login Error', result.error.message);
       } else {
-        console.log('[Social Login] Success! Session should be created.');
+        console.log('[Social Login] Success! Setting account type to grappler');
+        // Set account type to grappler for social logins
+        await updateProfile({ accountType: 'grappler' });
+        router.replace('/');
       }
     } catch (error) {
       console.error('[Social Login] Exception:', error);
@@ -81,8 +95,21 @@ export default function LoginScreen() {
       <KeyboardAvoidingView 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
         style={styles.keyboardView}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
-        <View style={styles.content}>
+        <ScrollView 
+          style={styles.content}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Back Button */}
+          <View style={styles.topBar}>
+            <TouchableOpacity onPress={() => router.back()} style={[styles.backButton, { backgroundColor: colors.card }]}>
+              <Ionicons name="arrow-back" size={24} color={colors.text} />
+            </TouchableOpacity>
+          </View>
+
           {/* Logo/Header */}
           <View style={styles.header}>
             <View style={[styles.logoCircle, { backgroundColor: colors.primary }]}>
@@ -90,7 +117,7 @@ export default function LoginScreen() {
             </View>
             <Text style={[styles.title, { color: colors.text }]}>Grapplr</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Track your BJJ journey
+              Individual Grappler
             </Text>
           </View>
 
@@ -222,7 +249,7 @@ export default function LoginScreen() {
               By continuing, you agree to our Terms of Service and Privacy Policy
             </Text>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -237,12 +264,26 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  scrollContent: {
     paddingHorizontal: 24,
-    justifyContent: 'center',
+    paddingBottom: 40,
+  },
+  topBar: {
+    paddingTop: 8,
+    paddingBottom: 16,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   header: {
     alignItems: 'center',
     marginBottom: 48,
+    marginTop: 40,
   },
   logoCircle: {
     width: 96,
@@ -357,5 +398,19 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: '#EA4335',
+  },
+  gymSignupButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 16,
+    borderRadius: 14,
+    borderWidth: 2,
+    marginTop: 16,
+  },
+  gymSignupText: {
+    fontSize: 15,
+    fontWeight: '800',
   },
 });

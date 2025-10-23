@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Modal, TextInput, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 // @ts-ignore
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,12 +13,59 @@ function TechniqueDetailModal({ technique, visible, onClose }: { technique: Tech
 
   const category = CATEGORIES.find(c => c.name === technique.category);
 
+  const handleOpenVideo = async () => {
+    try {
+      let url = technique.videoUrl;
+      
+      // Convert youtu.be links to full YouTube URLs for better compatibility
+      if (url.includes('youtu.be')) {
+        const videoId = url.split('youtu.be/')[1]?.split('?')[0];
+        if (videoId) {
+          url = `https://www.youtube.com/watch?v=${videoId}`;
+        }
+      }
+      
+      // Try to open the URL
+      const supported = await Linking.canOpenURL(url);
+      
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        // If not supported, try opening in browser as fallback
+        Alert.alert(
+          'Open Video',
+          'Would you like to open this video in your browser?',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { 
+              text: 'Open', 
+              onPress: async () => {
+                try {
+                  await Linking.openURL(url);
+                } catch (e) {
+                  Alert.alert('Error', 'Unable to open video. Please try again later.');
+                }
+              }
+            }
+          ]
+        );
+      }
+    } catch (error) {
+      console.error('Error opening video:', error);
+      Alert.alert(
+        'Error Opening Video',
+        'Could not open the video tutorial. Please make sure you have YouTube or a browser app installed.',
+        [{ text: 'OK' }]
+      );
+    }
+  };
+
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]} edges={['top']}>
         <View style={styles.modalHeader}>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={28} color="#374151" />
+            <Ionicons name="close" size={28} color={colors.text} />
           </TouchableOpacity>
           <View style={[styles.categoryBadge, { backgroundColor: category?.color + '22' }]}>
             <Ionicons name={category?.icon as any} size={16} color={category?.color} />
@@ -27,37 +74,37 @@ function TechniqueDetailModal({ technique, visible, onClose }: { technique: Tech
         </View>
 
         <ScrollView style={styles.modalContent}>
-          <Text style={styles.techniqueName}>{technique.name}</Text>
-          <View style={styles.difficultyBadge}>
-            <Text style={styles.difficultyText}>{technique.difficulty}</Text>
+          <Text style={[styles.techniqueName, { color: colors.text }]}>{technique.name}</Text>
+          <View style={[styles.difficultyBadge, { backgroundColor: colors.primaryLight }]}>
+            <Text style={[styles.difficultyText, { color: colors.primary }]}>{technique.difficulty}</Text>
           </View>
 
           <TouchableOpacity 
-            style={styles.videoCard} 
-            onPress={() => Linking.openURL(technique.videoUrl)}
+            style={[styles.videoCard, { backgroundColor: colors.card }]} 
+            onPress={handleOpenVideo}
           >
-            <View style={styles.videoPlaceholder}>
-              <Ionicons name="play-circle" size={64} color="#2563EB" />
+            <View style={[styles.videoPlaceholder, { backgroundColor: colors.primaryLight }]}>
+              <Ionicons name="play-circle" size={64} color={colors.primary} />
             </View>
-            <Text style={styles.videoLabel}>Tap to watch video tutorial</Text>
+            <Text style={[styles.videoLabel, { color: colors.primary }]}>Tap to watch video tutorial</Text>
           </TouchableOpacity>
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Description</Text>
-            <Text style={styles.sectionText}>{technique.description}</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Description</Text>
+            <Text style={[styles.sectionText, { color: colors.textSecondary }]}>{technique.description}</Text>
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>When to Use</Text>
-            <Text style={styles.sectionText}>{technique.whenToUse}</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>When to Use</Text>
+            <Text style={[styles.sectionText, { color: colors.textSecondary }]}>{technique.whenToUse}</Text>
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Key Points</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Key Points</Text>
             {technique.keyPoints.map((point, idx) => (
               <View key={idx} style={styles.keyPoint}>
-                <View style={styles.bullet} />
-                <Text style={styles.keyPointText}>{point}</Text>
+                <View style={[styles.bullet, { backgroundColor: colors.primary }]} />
+                <Text style={[styles.keyPointText, { color: colors.textSecondary }]}>{point}</Text>
               </View>
             ))}
           </View>
@@ -71,6 +118,8 @@ export default function LibraryScreen() {
   const { colors } = useTheme();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedTechnique, setSelectedTechnique] = useState<Technique | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
 
   const difficultyOrder = { 'Beginner': 1, 'Intermediate': 2, 'Advanced': 3 };
   
@@ -78,6 +127,16 @@ export default function LibraryScreen() {
     ? TECHNIQUES.filter(t => t.category === selectedCategory)
         .sort((a, b) => difficultyOrder[a.difficulty] - difficultyOrder[b.difficulty])
     : [];
+
+  const searchResults = searchQuery
+    ? TECHNIQUES.filter(t => 
+        t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.description.toLowerCase().includes(searchQuery.toLowerCase())
+      ).sort((a, b) => difficultyOrder[a.difficulty] - difficultyOrder[b.difficulty])
+    : [];
+
+  const isSearching = showSearch && searchQuery.length > 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -91,13 +150,35 @@ export default function LibraryScreen() {
               <Text style={[styles.title, { color: colors.text }]}>{selectedCategory}</Text>
               <View style={{ width: 40 }} />
             </>
+          ) : showSearch ? (
+            <>
+              <TouchableOpacity onPress={() => { setShowSearch(false); setSearchQuery(''); }} style={[styles.backButton, { backgroundColor: colors.card }]}>
+                <Ionicons name="arrow-back" size={24} color={colors.text} />
+              </TouchableOpacity>
+              <TextInput
+                style={[styles.searchInput, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]}
+                placeholder="Search techniques..."
+                placeholderTextColor={colors.textTertiary}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                autoFocus
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery('')} style={{ padding: 8 }}>
+                  <Ionicons name="close-circle" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
+              )}
+            </>
           ) : (
             <>
               <View>
                 <Text style={[styles.title, { color: colors.text }]}>Technique Library</Text>
                 <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{TECHNIQUES.length} techniques to master</Text>
               </View>
-              <TouchableOpacity style={[styles.searchButton, { backgroundColor: colors.primary + '22', borderColor: colors.primary + '44' }]}>
+              <TouchableOpacity 
+                style={[styles.searchButton, { backgroundColor: colors.primary + '22', borderColor: colors.primary + '44' }]}
+                onPress={() => setShowSearch(true)}
+              >
                 <Ionicons name="search" size={20} color={colors.primary} />
               </TouchableOpacity>
             </>
@@ -105,7 +186,47 @@ export default function LibraryScreen() {
         </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 20 }}>
-        {!selectedCategory && (
+        {isSearching ? (
+          <View>
+            <Text style={[styles.resultsHeader, { color: colors.textSecondary }]}>
+              {searchResults.length} result{searchResults.length !== 1 ? 's' : ''} for "{searchQuery}"
+            </Text>
+            <View style={{ gap: 12, marginTop: 12 }}>
+              {searchResults.map(technique => {
+                const getDifficultyColor = () => {
+                  if (technique.difficulty === 'Beginner') return '#10B981';
+                  if (technique.difficulty === 'Intermediate') return '#F59E0B';
+                  return '#EF4444';
+                };
+                const borderColor = getDifficultyColor();
+                const category = CATEGORIES.find(c => c.name === technique.category);
+                
+                return (
+                  <TouchableOpacity
+                    key={technique.id}
+                    style={[styles.techniqueCard, { backgroundColor: colors.card, borderLeftWidth: 5, borderLeftColor: borderColor }]}
+                    onPress={() => setSelectedTechnique(technique)}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.techniqueName2, { color: colors.text }]}>{technique.name}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                        <View style={[styles.categoryBadgeSmall, { backgroundColor: category?.color + '22' }]}>
+                          <Ionicons name={category?.icon as any} size={12} color={category?.color} />
+                          <Text style={[styles.categoryTextSmall, { color: category?.color }]}>{technique.category}</Text>
+                        </View>
+                        <View style={[styles.difficultyBadge2, { backgroundColor: borderColor + '22' }]}>
+                          <View style={[styles.difficultyDot, { backgroundColor: borderColor }]} />
+                          <Text style={[styles.difficultyText2, { color: borderColor }]}>{technique.difficulty}</Text>
+                        </View>
+                      </View>
+                    </View>
+                    <Ionicons name="chevron-forward" size={24} color={colors.textTertiary} />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        ) : !selectedCategory && (
           <View style={{ gap: 12 }}>
             {CATEGORIES.map(category => {
               const count = TECHNIQUES.filter(t => t.category === category.name).length;
@@ -262,6 +383,30 @@ const styles = StyleSheet.create({
     borderRadius: 4
   },
   difficultyText2: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  searchInput: {
+    flex: 1,
+    height: 44,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    borderWidth: 2
+  },
+  resultsHeader: {
+    fontSize: 14,
+    fontWeight: '600'
+  },
+  categoryBadgeSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6
+  },
+  categoryTextSmall: {
+    fontSize: 11,
+    fontWeight: '700'
+  },
   modalContainer: { flex: 1, backgroundColor: '#F8FAFC' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12 },
   closeBtn: { padding: 4 },

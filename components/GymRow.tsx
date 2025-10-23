@@ -8,9 +8,14 @@ type Gym = {
   members: number;
   avgHours: string;
   color: string;
+  activeMembers?: number;
+  description?: string;
+  founded?: string;
+  classes?: string;
+  amenities?: string;
 };
 
-export function GymRow({ rank, gym }: { rank: number; gym: Gym }) {
+export function GymRow({ rank, gym, onPress }: { rank: number; gym: Gym; onPress?: () => void }) {
   const getMedalInfo = () => {
     if (rank === 1) return { icon: 'trophy', color: '#F59E0B', bgColor: '#FEF3C7' };
     if (rank === 2) return { icon: 'medal', color: '#9CA3AF', bgColor: '#F3F4F6' };
@@ -20,18 +25,10 @@ export function GymRow({ rank, gym }: { rank: number; gym: Gym }) {
 
   const medalInfo = getMedalInfo();
 
-  const handlePress = () => {
-    Alert.alert(
-      gym.name,
-      `📍 ${gym.location}\n👥 ${gym.members} active members\n⏱️ Avg: ${gym.avgHours}/month per member\n\n🔒 View full gym profile coming soon!`,
-      [{ text: 'OK' }]
-    );
-  };
-
   return (
     <TouchableOpacity 
       style={[styles.row, rank <= 3 && styles.topThree]} 
-      onPress={handlePress}
+      onPress={onPress}
       activeOpacity={0.7}
     >
       <View style={[styles.rankContainer, medalInfo && { backgroundColor: medalInfo.bgColor }]}>

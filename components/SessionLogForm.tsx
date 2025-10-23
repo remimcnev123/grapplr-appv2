@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 // @ts-ignore - Types will load after TS server restart
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useSessions, SubmissionName, Session, Roll } from '@/components/SessionsContext';
+import { useUser } from '@/components/UserContext';
 import { gymMembers } from '@/data/mock';
 
 const SUBMISSIONS: SubmissionName[] = [
@@ -44,6 +45,7 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
 
 export function SessionLogForm({ fullPage, onComplete }: { fullPage?: boolean; onComplete?: () => void } = {}) {
   const { addSession } = useSessions();
+  const { profile } = useUser();
   const [expanded, setExpanded] = useState(fullPage || false);
   const [sessionDate, setSessionDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -108,7 +110,8 @@ export function SessionLogForm({ fullPage, onComplete }: { fullPage?: boolean; o
       dateISO: sessionDate.toISOString().split('T')[0],
       dateDisplay: dateStr,
       durationMinutes: Number(duration) || 0,
-      gym: 'Gracie Barra',
+      gym: profile.gym, // Use the grappler's home gym from their profile
+      gymId: profile.gymId || undefined, // CRITICAL: Include gym UUID for foreign key
       sessionType: 'Training',
       focusAreas,
       notes: notes.trim() || undefined,

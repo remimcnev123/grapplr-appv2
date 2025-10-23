@@ -1,4 +1,7 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SupabaseCommunity from '@/database/supabaseCommunityService';
+import { useAuth } from './AuthContext';
 
 export type Post = {
   id: string;
@@ -36,7 +39,7 @@ export type CommunityContextType = {
   addPost: (content: string) => void;
   toggleLike: (postId: string) => void;
   addComment: (postId: string, content: string) => void;
-  createChallenge: (targetName: string, gym: string, message?: string) => void;
+  createChallenge: (targetId: string, targetName: string, gym: string, message?: string) => void;
   respondToChallenge: (challengeId: string, accept: boolean) => void;
 };
 
@@ -128,77 +131,241 @@ const MOCK_CHALLENGES: Challenge[] = [
   }
 ];
 
+const STORAGE_KEYS = {
+  POSTS: '@grapplr_community_posts',
+  CHALLENGES: '@grapplr_community_challenges'
+};
+
 export function CommunityProvider({ children }: { children: React.ReactNode }) {
-  const [posts, setPosts] = useState<Post[]>(MOCK_POSTS);
-  const [challenges, setChallenges] = useState<Challenge[]>(MOCK_CHALLENGES);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const { user } = useAuth();
 
-  const addPost = (content: string) => {
-    const newPost: Post = {
-      id: `${Date.now()}`,
-      authorName: 'You',
-      authorBelt: 'White Belt',
-      content,
-      timeAgo: 'Just now',
-      likes: 0,
-      likedByUser: false,
-      comments: []
+  // Load data from Supabase on mount
+  useEffect(() => {
+    if (!user) return;
+
+    const loadData = async () => {
+      try {
+        // Load from Supabase for cross-device sync
+        const [supabasePosts, supabaseChallenges] = await Promise.all([
+          SupabaseCommunity.getPosts(),
+          SupabaseCommunity.getChallenges()
+        ]);
+
+        if (supabasePosts.length > 0) {
+          setPosts(supabasePosts.map(p => ({
+            id: p.id,
+            authorName: p.authorName,
+            authorBelt: p.authorBelt,
+            content: p.content,
+            timeAgo: formatTimeAgo(p.createdAt),
+            likes: p.likesCount,
+            likedByUser: p.likedByUser,
+            comments: [] // Load separately if needed
+          })));
+        } else {
+          // Fallback to mock data if no posts
+          setPosts(MOCK_POSTS);
+        }
+
+        if (supabaseChallenges.length > 0) {
+          setChallenges(supabaseChallenges.map(c => ({
+            id: c.id,
+            challengerName: c.challengerName,
+            challengerBelt: c.challengerBelt,
+            targetName: c.targetId === user.id ? 'You' : c.targetName,
+            gym: c.challengerGym,
+            distance: 'Nearby',
+            timeAgo: formatTimeAgo(c.createdAt),
+            status: c.status,
+            message: c.message
+          })));
+        } else {
+          setChallenges(MOCK_CHALLENGES);
+        }
+
+        setIsLoaded(true);
+      } catch (error) {
+        console.error('Failed to load community data:', error);
+        // Fallback to mock data
+        setPosts(MOCK_POSTS);
+        setChallenges(MOCK_CHALLENGES);
+        setIsLoaded(true);
+      }
     };
-    setPosts(prev => [newPost, ...prev]);
-  };
 
-  const toggleLike = (postId: string) => {
-    setPosts(prev => prev.map(p => {
-      if (p.id === postId) {
-        return {
-          ...p,
-          likes: p.likedByUser ? p.likes - 1 : p.likes + 1,
-          likedByUser: !p.likedByUser
-        };
-      }
-      return p;
-    }));
-  };
+    loadData();
 
-  const addComment = (postId: string, content: string) => {
-    setPosts(prev => prev.map(p => {
-      if (p.id === postId) {
-        const newComment: Comment = {
-          id: `${Date.now()}`,
-          authorName: 'You',
-          content,
-          timeAgo: 'Just now'
-        };
-        return {
-          ...p,
-          comments: [...p.comments, newComment]
-        };
-      }
-      return p;
-    }));
-  };
+    // Subscribe to new posts and challenges
+    const postsChannel = SupabaseCommunity.subscribeToNewPosts((newPost) => {
+      setPosts(prev => [{
+        id: newPost.id,
+        authorName: newPost.authorName,
+        authorBelt: newPost.authorBelt,
+        content: newPost.content,
+        timeAgo: 'Just now',
+        likes: 0,
+        likedByUser: false,
+        comments: []
+      }, ...prev]);
+    });
 
-  const createChallenge = (targetName: string, gym: string, message?: string) => {
-    const newChallenge: Challenge = {
-      id: `${Date.now()}`,
-      challengerName: 'You',
-      challengerBelt: 'White Belt',
-      targetName,
-      gym,
-      distance: 'Nearby',
-      timeAgo: 'Just now',
-      status: 'pending',
-      message
+    const challengesChannel = SupabaseCommunity.subscribeToNewChallenges((newChallenge) => {
+      setChallenges(prev => [{
+        id: newChallenge.id,
+        challengerName: newChallenge.challengerName,
+        challengerBelt: newChallenge.challengerBelt,
+        targetName: 'You',
+        gym: newChallenge.challengerGym,
+        distance: 'Nearby',
+        timeAgo: 'Just now',
+        status: newChallenge.status,
+        message: newChallenge.message
+      }, ...prev]);
+    });
+
+    return () => {
+      postsChannel?.then(ch => ch?.unsubscribe());
+      challengesChannel?.then(ch => ch?.unsubscribe());
     };
-    setChallenges(prev => [newChallenge, ...prev]);
+  }, [user]);
+
+  // Helper function to format time ago
+  const formatTimeAgo = (dateString: string): string => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+    if (seconds < 60) return 'Just now';
+    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+    return `${Math.floor(seconds / 86400)}d ago`;
   };
 
-  const respondToChallenge = (challengeId: string, accept: boolean) => {
-    setChallenges(prev => prev.map(ch => {
-      if (ch.id === challengeId) {
-        return { ...ch, status: accept ? 'accepted' : 'declined' };
-      }
-      return ch;
-    }));
+  const addPost = async (content: string) => {
+    try {
+      // Create in Supabase
+      await SupabaseCommunity.createPost(content);
+      
+      // Optimistically add to UI
+      const newPost: Post = {
+        id: `temp-${Date.now()}`,
+        authorName: 'You',
+        authorBelt: 'White Belt',
+        content,
+        timeAgo: 'Just now',
+        likes: 0,
+        likedByUser: false,
+        comments: []
+      };
+      setPosts(prev => [newPost, ...prev]);
+
+      // Reload to get real data
+      setTimeout(async () => {
+        const posts = await SupabaseCommunity.getPosts();
+        setPosts(posts.map(p => ({
+          id: p.id,
+          authorName: p.authorName,
+          authorBelt: p.authorBelt,
+          content: p.content,
+          timeAgo: formatTimeAgo(p.createdAt),
+          likes: p.likesCount,
+          likedByUser: p.likedByUser,
+          comments: []
+        })));
+      }, 1000);
+    } catch (error) {
+      console.error('Failed to create post:', error);
+    }
+  };
+
+  const toggleLike = async (postId: string) => {
+    try {
+      // Update in Supabase
+      await SupabaseCommunity.toggleLike(postId);
+      
+      // Update UI optimistically
+      setPosts(prev => prev.map(p => {
+        if (p.id === postId) {
+          return {
+            ...p,
+            likes: p.likedByUser ? p.likes - 1 : p.likes + 1,
+            likedByUser: !p.likedByUser
+          };
+        }
+        return p;
+      }));
+    } catch (error) {
+      console.error('Failed to toggle like:', error);
+    }
+  };
+
+  const addComment = async (postId: string, content: string) => {
+    try {
+      // Add to Supabase
+      await SupabaseCommunity.addComment(postId, content);
+      
+      // Update UI optimistically
+      setPosts(prev => prev.map(p => {
+        if (p.id === postId) {
+          const newComment: Comment = {
+            id: `${Date.now()}`,
+            authorName: 'You',
+            content,
+            timeAgo: 'Just now'
+          };
+          return {
+            ...p,
+            comments: [...p.comments, newComment]
+          };
+        }
+        return p;
+      }));
+    } catch (error) {
+      console.error('Failed to add comment:', error);
+    }
+  };
+
+  const createChallenge = async (targetId: string, targetName: string, gym: string, message?: string) => {
+    try {
+      // Create in Supabase
+      await SupabaseCommunity.createChallenge(targetId, message);
+      
+      // Update UI optimistically
+      const newChallenge: Challenge = {
+        id: `temp-${Date.now()}`,
+        challengerName: 'You',
+        challengerBelt: 'White Belt',
+        targetName,
+        gym,
+        distance: 'Nearby',
+        timeAgo: 'Just now',
+        status: 'pending',
+        message
+      };
+      setChallenges(prev => [newChallenge, ...prev]);
+    } catch (error) {
+      console.error('Failed to create challenge:', error);
+    }
+  };
+
+  const respondToChallenge = async (challengeId: string, accept: boolean) => {
+    try {
+      // Update in Supabase
+      await SupabaseCommunity.respondToChallenge(challengeId, accept);
+      
+      // Update UI
+      setChallenges(prev => prev.map(ch => {
+        if (ch.id === challengeId) {
+          return { ...ch, status: accept ? 'accepted' : 'declined' };
+        }
+        return ch;
+      }));
+    } catch (error) {
+      console.error('Failed to respond to challenge:', error);
+    }
   };
 
   const value: CommunityContextType = {

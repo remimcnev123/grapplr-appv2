@@ -8,9 +8,6 @@ import { Camera, CameraView, useCameraPermissions } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library';
 import * as ImagePicker from 'expo-image-picker';
 import { TECHNIQUES, CATEGORIES } from '@/data/techniques';
-import { getImprovementTips, TechniqueAnalysis } from '@/lib/techniqueAnalysis';
-import { saveAnalysis } from '@/lib/analysisStorage';
-import { analyzeWithOpenAI } from '@/lib/realAIAnalysis';
 
 export default function AIAnalysisScreen() {
   const { colors } = useTheme();
@@ -25,7 +22,6 @@ export default function AIAnalysisScreen() {
   const [showLibrary, setShowLibrary] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedTechnique, setSelectedTechnique] = useState<string | null>(null);
-  const [analyzing, setAnalyzing] = useState(false);
   const [analysisMode, setAnalysisMode] = useState<'technique' | 'roll' | null>(null);
 
   useEffect(() => {
@@ -74,7 +70,6 @@ export default function AIAnalysisScreen() {
       );
     } finally {
       setIsRecording(false);
-      setAnalyzing(false);
     }
   };
 
@@ -107,62 +102,18 @@ export default function AIAnalysisScreen() {
   };
 
   const analyzeVideo = async (videoUri: string) => {
-    setAnalyzing(true);
-    try {
-      const isGeneralRoll = analysisMode === 'roll';
-      const techniqueName = isGeneralRoll ? 'General Roll' : selectedTechnique!;
-      
-      // Use OpenAI Vision for real AI analysis
-      const analysis: TechniqueAnalysis = await analyzeWithOpenAI(
-        videoUri,
-        techniqueName,
-        isGeneralRoll
-      );
-      
-      // Add date and improvement tips
-      analysis.date = new Date().toISOString();
-      analysis.improvementTips = getImprovementTips(analysis.score, analysis.technique);
-      
-      setAnalyzing(false);
-      
-      // Navigate to results screen
-      router.push({
-        pathname: '/analysis-results' as any,
-        params: {
-          analysis: JSON.stringify(analysis),
-          videoUri: videoUri
-        }
-      });
-    } catch (analysisError: any) {
-      setAnalyzing(false);
-      console.error('Analysis error:', analysisError);
-      
-      // Check if technique wasn't recognized
-      if (analysisError.message === 'TECHNIQUE_NOT_RECOGNIZED') {
-        Alert.alert(
-          '🤔 Technique Not Recognized',
-          "We couldn't identify the technique in your video. This could be because:\n\n" +
-          "• The video quality is too low\n" +
-          "• The technique isn't clearly visible\n" +
-          "• The movement is too fast or unclear\n\n" +
-          "Try recording again with:\n✓ Better lighting\n✓ Clearer camera angle\n✓ Slower, more deliberate movements",
-          [
-            { text: 'Record Again', onPress: () => { setSelectedTechnique(null); setAnalysisMode(null); } },
-            { text: 'OK', style: 'cancel' }
-          ]
-        );
-      } else {
-        // Other errors (API key, quota, etc.)
-        Alert.alert(
-          'Analysis Error',
-          analysisError.message || 'Failed to analyze video. Please check your OpenAI API key and credits.',
-          [
-            { text: 'OK', style: 'default' },
-            { text: 'Try Again', onPress: () => { setSelectedTechnique(null); setAnalysisMode(null); } }
-          ]
-        );
+    const isGeneralRoll = analysisMode === 'roll';
+    const techniqueName = isGeneralRoll ? 'General Roll' : selectedTechnique!;
+    
+    // Navigate to loading screen which will handle the analysis
+    router.push({
+      pathname: '/analysis-loading' as any,
+      params: {
+        videoUri: videoUri,
+        techniqueName: techniqueName,
+        isGeneralRoll: isGeneralRoll.toString()
       }
-    }
+    });
   };
 
   const toggleCameraFacing = () => {
@@ -336,16 +287,8 @@ export default function AIAnalysisScreen() {
             </View>
           )}
 
-          {/* Analyzing indicator */}
-          {analyzing && (
-            <View style={styles.analyzingIndicator}>
-              <Ionicons name="sparkles" size={20} color="#fff" />
-              <Text style={styles.analyzingText}>Analyzing technique...</Text>
-            </View>
-          )}
-
           {/* Selected Technique Badge */}
-          {selectedTechnique && !analyzing && (
+          {selectedTechnique && (
             <View style={styles.techniqueBadge}>
               <Ionicons name="fitness" size={16} color="#fff" />
               <Text style={styles.techniqueBadgeText}>{selectedTechnique}</Text>
@@ -594,26 +537,6 @@ const styles = StyleSheet.create({
   recordingText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '800'
-  },
-  analyzingIndicator: {
-    position: 'absolute',
-    top: '45%',
-    left: '50%',
-    transform: [{ translateX: -100 }, { translateY: -30 }],
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(147, 51, 234, 0.95)',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 24,
-    minWidth: 200,
-    justifyContent: 'center'
-  },
-  analyzingText: {
-    color: '#fff',
-    fontSize: 16,
     fontWeight: '800'
   },
   techniqueBadge: {

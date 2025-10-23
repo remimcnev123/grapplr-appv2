@@ -6,7 +6,7 @@ type AuthContextType = {
   session: Session | null;
   user: User | null;
   isLoading: boolean;
-  signUp: (email: string, password: string, name: string) => Promise<{ error: any }>;
+  signUp: (email: string, password: string, name: string) => Promise<{ error: any; data: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signInWithGoogle: () => Promise<{ error: any }>;
   signInWithApple: () => Promise<{ error: any }>;
@@ -51,19 +51,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
     });
 
-    if (!error && data.user) {
-      // Create user profile in database
-      await supabase.from('profiles').insert({
-        id: data.user.id,
-        name: name,
-        belt: 'White Belt',
-        gym: 'Grapple house bjj',
-        location: 'Manchester',
-        joined_date: new Date().toISOString().split('T')[0],
-      });
-    }
+    // DO NOT create profile here - it will fail due to RLS
+    // Profile must be created AFTER email verification when user has an active session
+    // The profile will be created on first login by the respective auth screens
 
-    return { error };
+    return { error, data }; // Return both error and data
   };
 
   const signIn = async (email: string, password: string) => {
@@ -96,6 +88,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
+    // Import deleteUserProfile to clear local database
+    const { deleteUserProfile } = await import('@/database/userService');
+    await deleteUserProfile();
     await supabase.auth.signOut();
   };
 

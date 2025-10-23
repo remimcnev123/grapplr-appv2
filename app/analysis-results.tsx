@@ -123,22 +123,49 @@ export default function AnalysisResultsScreen() {
           ))}
         </View>
 
-        {/* Improvement Tips */}
+        {/* Positives */}
         {analysis.improvementTips && analysis.improvementTips.length > 0 && (
-          <View style={[styles.section, { backgroundColor: colors.card }]}>
-            <View style={styles.sectionHeader}>
-              <Ionicons name="bulb" size={24} color="#F59E0B" />
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Next Steps</Text>
-            </View>
-            {analysis.improvementTips.map((tip, index) => (
-              <View key={index} style={styles.tipItem}>
-                <View style={styles.tipNumber}>
-                  <Text style={styles.tipNumberText}>{index + 1}</Text>
-                </View>
-                <Text style={[styles.tipText, { color: colors.text }]}>{tip}</Text>
+          <>
+            <View style={[styles.section, { backgroundColor: colors.card }]}>
+              <View style={styles.sectionHeader}>
+                <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>What You Did Well</Text>
               </View>
-            ))}
-          </View>
+              {analysis.feedback.filter(f => f.type === 'positive').map((item, index) => (
+                <View key={index} style={styles.tipItem}>
+                  <Ionicons name="chevron-forward" size={20} color="#10B981" />
+                  <Text style={[styles.tipText, { color: colors.text }]}>{item.message}</Text>
+                </View>
+              ))}
+              {analysis.feedback.filter(f => f.type === 'positive').length === 0 && (
+                <Text style={[styles.noItemsText, { color: colors.textSecondary }]}>
+                  Keep working on the fundamentals
+                </Text>
+              )}
+            </View>
+
+            {/* Room for Improvement */}
+            <View style={[styles.section, { backgroundColor: colors.card }]}>
+              <View style={styles.sectionHeader}>
+                <Ionicons name="trending-up" size={24} color="#F59E0B" />
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>Room for Improvement</Text>
+              </View>
+              {analysis.improvementTips.map((tip, index) => (
+                <View key={index} style={styles.tipItem}>
+                  <View style={styles.tipNumber}>
+                    <Text style={styles.tipNumberText}>{index + 1}</Text>
+                  </View>
+                  <Text style={[styles.tipText, { color: colors.text }]}>{tip}</Text>
+                </View>
+              ))}
+              {analysis.feedback.filter(f => f.type === 'negative').map((item, index) => (
+                <View key={`neg-${index}`} style={styles.tipItem}>
+                  <Ionicons name="alert-circle" size={20} color="#EF4444" />
+                  <Text style={[styles.tipText, { color: colors.text }]}>{item.message}</Text>
+                </View>
+              ))}
+            </View>
+          </>
         )}
 
         {/* Date */}
@@ -346,6 +373,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     lineHeight: 22,
+  },
+  noItemsText: {
+    fontSize: 14,
+    fontStyle: 'italic',
+    textAlign: 'center',
   },
   dateText: {
     fontSize: 13,

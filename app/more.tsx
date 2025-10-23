@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, TextInput, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState, useEffect } from 'react';
 // @ts-ignore
@@ -6,9 +6,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/components/ThemeContext';
+import { useUser } from '@/components/UserContext';
 import LeaderboardScreen from './leaderboard';
+import { getAllSessions } from '@/database/sessionsService';
+import { getAllAnalyses } from '@/lib/analysisStorage';
+import { generatePersonalizedPlan, TrainingPlan } from '@/lib/aiCoachService';
+import { getAllEvents, registerUserForEvent, unregisterUserFromEvent, isUserRegisteredForEvent, type Event } from '@/database/eventsService';
+import { getUserProfile } from '@/database/userService';
 
-type ModalView = 'leaderboard' | 'timer' | 'events' | null;
+type ModalView = 'leaderboard' | 'timer' | 'events' | 'aicoach' | null;
 
 export default function MoreScreen() {
   const [activeModal, setActiveModal] = useState<ModalView>(null);
@@ -16,6 +22,7 @@ export default function MoreScreen() {
   const { colors, isDark } = useTheme();
 
   const menuItems = [
+    { id: 'aicoach', title: 'AI Coach', icon: 'fitness', color: '#F59E0B', description: 'Get personalized training plans' },
     { id: 'leaderboard', title: 'Leaderboards', icon: 'trophy', color: '#8B5CF6', description: 'View top athletes & gyms' },
     { id: 'timer', title: 'BJJ Timer', icon: 'timer', color: '#3B82F6', description: 'Customize your rolling sessions' },
     { id: 'events', title: 'Event Finder', icon: 'calendar', color: '#EF4444', description: 'Find nearby seminars & comps' },
@@ -84,10 +91,10 @@ export default function MoreScreen() {
           presentationStyle="pageSheet"
           onRequestClose={() => setActiveModal(null)}
         >
-          <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
             <View style={styles.modalHeader}>
               <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.closeButton}>
-                <Ionicons name="close" size={28} color="#374151" />
+                <Ionicons name="close" size={28} color={colors.text} />
               </TouchableOpacity>
             </View>
             <LeaderboardScreen />
@@ -103,9 +110,9 @@ export default function MoreScreen() {
         >
           <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>BJJ Timer</Text>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>BJJ Timer</Text>
               <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.closeButton}>
-                <Ionicons name="close" size={28} color="#374151" />
+                <Ionicons name="close" size={28} color={colors.text} />
               </TouchableOpacity>
             </View>
             <TimerView />
@@ -121,12 +128,30 @@ export default function MoreScreen() {
         >
           <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Event Finder</Text>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Event Finder</Text>
               <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.closeButton}>
-                <Ionicons name="close" size={28} color="#374151" />
+                <Ionicons name="close" size={28} color={colors.text} />
               </TouchableOpacity>
             </View>
             <EventsView />
+          </SafeAreaView>
+        </Modal>
+
+        {/* AI Coach Modal */}
+        <Modal
+          visible={activeModal === 'aicoach'}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => setActiveModal(null)}
+        >
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>AI Coach</Text>
+              <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.closeButton}>
+                <Ionicons name="close" size={28} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+            <AICoachView />
           </SafeAreaView>
         </Modal>
       </SafeAreaView>
@@ -136,6 +161,7 @@ export default function MoreScreen() {
 
 // Timer Component
 function TimerView() {
+  const { colors } = useTheme();
   const [rollTime, setRollTime] = useState(5);
   const [breakTime, setBreakTime] = useState(1);
   const [isRunning, setIsRunning] = useState(false);
@@ -182,13 +208,13 @@ function TimerView() {
           </Text>
         </View>
 
-        <View style={styles.settingsCard}>
-          <Text style={styles.settingsTitle}>Timer Settings</Text>
+        <View style={[styles.settingsCard, { backgroundColor: colors.card }]}>
+          <Text style={[styles.settingsTitle, { color: colors.text }]}>Timer Settings</Text>
           
-          <View style={styles.settingRow}>
+          <View style={[styles.settingRow, { borderBottomColor: colors.border }]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Roll Duration</Text>
-              <Text style={styles.settingValue}>{rollTime} minutes</Text>
+              <Text style={[styles.settingLabel, { color: colors.text }]}>Roll Duration</Text>
+              <Text style={[styles.settingValue, { color: colors.primary }]}>{rollTime} minutes</Text>
             </View>
             <View style={styles.buttonGroup}>
               <TouchableOpacity 
@@ -206,10 +232,10 @@ function TimerView() {
             </View>
           </View>
 
-          <View style={styles.settingRow}>
+          <View style={[styles.settingRow, { borderBottomColor: colors.border }]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Break Duration</Text>
-              <Text style={styles.settingValue}>{breakTime} minutes</Text>
+              <Text style={[styles.settingLabel, { color: colors.text }]}>Break Duration</Text>
+              <Text style={[styles.settingValue, { color: colors.primary }]}>{breakTime} minutes</Text>
             </View>
             <View style={styles.buttonGroup}>
               <TouchableOpacity 
@@ -244,8 +270,8 @@ function TimerView() {
             setTimeLeft(rollTime * 60);
           }}
         >
-          <Ionicons name="refresh" size={24} color="#6B7280" />
-          <Text style={styles.resetButtonText}>Reset Timer</Text>
+          <Ionicons name="refresh" size={24} color={colors.textSecondary} />
+          <Text style={[styles.resetButtonText, { color: colors.textSecondary }]}>Reset Timer</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -254,102 +280,466 @@ function TimerView() {
 
 // Events Component
 function EventsView() {
-  const events = [
-    { 
-      id: '1', 
-      title: 'Roger Gracie Seminar', 
-      date: 'Nov 15, 2025', 
-      location: 'London', 
-      type: 'Seminar',
-      price: '£75',
-      icon: 'school',
-      color: '#8B5CF6'
-    },
-    { 
-      id: '2', 
-      title: 'IBJJF European Open', 
-      date: 'Dec 2-5, 2025', 
-      location: 'Lisbon, Portugal', 
-      type: 'Competition',
-      price: '£90',
-      icon: 'trophy',
-      color: '#EF4444'
-    },
-    { 
-      id: '3', 
-      title: 'Leg Lock Workshop', 
-      date: 'Nov 22, 2025', 
-      location: 'Manchester', 
-      type: 'Workshop',
-      price: '£45',
-      icon: 'fitness',
-      color: '#F59E0B'
-    },
-    { 
-      id: '4', 
-      title: 'NAGA UK Championships', 
-      date: 'Jan 18, 2026', 
-      location: 'Birmingham', 
-      type: 'Competition',
-      price: '£65',
-      icon: 'trophy',
-      color: '#EF4444'
-    },
-    { 
-      id: '5', 
-      title: 'Self-Defense Seminar', 
-      date: 'Dec 8, 2025', 
-      location: 'Leeds', 
-      type: 'Seminar',
-      price: '£35',
-      icon: 'shield',
-      color: '#10B981'
-    },
-  ];
+  const { colors } = useTheme();
+  const { profile } = useUser();
+  const [selectedFilter, setSelectedFilter] = useState<'all' | 'open-mat' | 'seminar' | 'competition'>('all');
+  const [events, setEvents] = useState<Event[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [registeredEvents, setRegisteredEvents] = useState<Set<number>>(new Set());
+  
+  useEffect(() => {
+    loadEvents();
+  }, []);
+
+  const loadEvents = async () => {
+    try {
+      setLoading(true);
+      const allEvents = await getAllEvents();
+      setEvents(allEvents);
+      
+      // Check which events user is registered for
+      const userProfile = await getUserProfile();
+      if (userProfile) {
+        const registeredSet = new Set<number>();
+        for (const event of allEvents) {
+          const isRegistered = await isUserRegisteredForEvent(userProfile.id, event.id);
+          if (isRegistered) {
+            registeredSet.add(event.id);
+          }
+        }
+        setRegisteredEvents(registeredSet);
+      }
+    } catch (error) {
+      console.error('Failed to load events:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEventSignup = async (event: Event) => {
+    try {
+      let userProfile = await getUserProfile();
+      
+      // Create default profile if doesn't exist
+      if (!userProfile) {
+        const { createUserProfile } = await import('@/database/userService');
+        const profileId = await createUserProfile({
+          name: 'User',
+          belt: 'White Belt',
+          gym: 'BJJ Gym',
+          location: 'Location',
+          joinedDate: new Date().toISOString().split('T')[0],
+          isPublic: true,
+          accountType: 'grappler'
+        });
+        userProfile = await getUserProfile();
+        if (!userProfile) {
+          Alert.alert('Error', 'Failed to create profile. Please update your profile in settings.');
+          return;
+        }
+      }
+
+      const isRegistered = registeredEvents.has(event.id);
+      
+      if (isRegistered) {
+        await unregisterUserFromEvent(userProfile.id, event.id);
+        setRegisteredEvents(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(event.id);
+          return newSet;
+        });
+        Alert.alert('Success', `Unregistered from ${event.title}`);
+      } else {
+        await registerUserForEvent(userProfile.id, event.id);
+        setRegisteredEvents(prev => new Set(prev).add(event.id));
+        Alert.alert('Success', `Registered for ${event.title}!`);
+      }
+    } catch (error) {
+      console.error('Failed to toggle registration:', error);
+      Alert.alert('Error', 'Failed to update registration');
+    }
+  };
+
+  const getEventIcon = (type: string) => {
+    switch (type) {
+      case 'open-mat': return 'people';
+      case 'seminar': return 'school';
+      case 'competition': return 'trophy';
+      default: return 'calendar';
+    }
+  };
+
+  const getEventColor = (type: string) => {
+    switch (type) {
+      case 'open-mat': return '#10B981';
+      case 'seminar': return '#8B5CF6';
+      case 'competition': return '#EF4444';
+      default: return '#3B82F6';
+    }
+  };
+
+  const filteredEvents = events.filter(event => {
+    if (selectedFilter === 'all') return true;
+    return event.type === selectedFilter;
+  });
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 20 }}>
       <View style={styles.filterRow}>
-        <TouchableOpacity style={styles.filterChip}>
-          <Text style={styles.filterText}>All Events</Text>
+        <TouchableOpacity 
+          style={[styles.filterChip, selectedFilter === 'all' && { backgroundColor: colors.primary }]}
+          onPress={() => setSelectedFilter('all')}
+        >
+          <Text style={[styles.filterText, selectedFilter !== 'all' && { color: colors.text }]}>All</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.filterChip, { backgroundColor: '#F3F4F6' }]}>
-          <Text style={[styles.filterText, { color: '#6B7280' }]}>Seminars</Text>
+        <TouchableOpacity 
+          style={[styles.filterChip, selectedFilter === 'open-mat' && { backgroundColor: colors.success }, selectedFilter !== 'open-mat' && { backgroundColor: colors.card }]}
+          onPress={() => setSelectedFilter('open-mat')}
+        >
+          <Text style={[styles.filterText, selectedFilter !== 'open-mat' && { color: colors.text }]}>Open Mat</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.filterChip, { backgroundColor: '#F3F4F6' }]}>
-          <Text style={[styles.filterText, { color: '#6B7280' }]}>Competitions</Text>
+        <TouchableOpacity 
+          style={[styles.filterChip, selectedFilter === 'seminar' && { backgroundColor: colors.primary }, selectedFilter !== 'seminar' && { backgroundColor: colors.card }]}
+          onPress={() => setSelectedFilter('seminar')}
+        >
+          <Text style={[styles.filterText, selectedFilter !== 'seminar' && { color: colors.text }]}>Seminars</Text>
+        </TouchableOpacity>
+        <TouchableOpacity 
+          style={[styles.filterChip, selectedFilter === 'competition' && { backgroundColor: colors.error }, selectedFilter !== 'competition' && { backgroundColor: colors.card }]}
+          onPress={() => setSelectedFilter('competition')}
+        >
+          <Text style={[styles.filterText, selectedFilter !== 'competition' && { color: colors.text }]}>Competitions</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={{ gap: 12 }}>
-        {events.map((event) => (
-          <TouchableOpacity key={event.id} style={styles.eventCard}>
-            <View style={[styles.eventIcon, { backgroundColor: event.color + '22' }]}>
-              <Ionicons name={event.icon as any} size={28} color={event.color} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={styles.eventHeader}>
-                <Text style={styles.eventTitle}>{event.title}</Text>
-                <View style={[styles.typeBadge, { backgroundColor: event.color + '22' }]}>
-                  <Text style={[styles.typeText, { color: event.color }]}>{event.type}</Text>
+      {loading ? (
+        <View style={{ padding: 40, alignItems: 'center' }}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={[{ color: colors.textSecondary, marginTop: 12 }]}>Loading events...</Text>
+        </View>
+      ) : events.length === 0 ? (
+        <View style={{ padding: 40, alignItems: 'center' }}>
+          <Ionicons name="calendar-outline" size={64} color={colors.textTertiary} />
+          <Text style={[{ color: colors.textSecondary, marginTop: 12, fontSize: 16, fontWeight: '700' }]}>No events available</Text>
+          <Text style={[{ color: colors.textTertiary, marginTop: 4, fontSize: 14 }]}>Check back later for new events</Text>
+        </View>
+      ) : (
+        <View style={{ gap: 12 }}>
+          {filteredEvents.map((event) => {
+            const eventColor = getEventColor(event.type);
+            const isRegistered = registeredEvents.has(event.id);
+            const eventDate = new Date(event.date);
+            
+            return (
+              <View key={event.id} style={[styles.eventCard, { backgroundColor: colors.card }]}>
+                <View style={[styles.eventIcon, { backgroundColor: eventColor + '22' }]}>
+                  <Ionicons name={getEventIcon(event.type) as any} size={28} color={eventColor} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.eventHeader}>
+                    <Text style={[styles.eventTitle, { color: colors.text }]} numberOfLines={1}>{event.title}</Text>
+                    <View style={[styles.typeBadge, { backgroundColor: eventColor + '22' }]}>
+                      <Text style={[styles.typeText, { color: eventColor }]}>{event.type.toUpperCase()}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.eventMeta}>
+                    <View style={styles.metaItem}>
+                      <Ionicons name="calendar-outline" size={14} color={colors.textSecondary} />
+                      <Text style={[styles.metaText, { color: colors.textSecondary }]}>
+                        {eventDate.toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </Text>
+                    </View>
+                    <View style={styles.metaItem}>
+                      <Ionicons name="time-outline" size={14} color={colors.textSecondary} />
+                      <Text style={[styles.metaText, { color: colors.textSecondary }]}>{event.time}</Text>
+                    </View>
+                  </View>
+                  {event.instructor && (
+                    <View style={styles.metaItem}>
+                      <Ionicons name="person-outline" size={14} color={colors.textSecondary} />
+                      <Text style={[styles.metaText, { color: colors.textSecondary }]}>{event.instructor}</Text>
+                    </View>
+                  )}
+                  <Text style={[styles.priceText, { color: colors.primary }]}>
+                    {event.price === 0 ? 'Free' : `£${event.price}`}
+                  </Text>
+                  
+                  <TouchableOpacity 
+                    style={[styles.registerButton, { 
+                      backgroundColor: isRegistered ? colors.errorLight : colors.primaryLight 
+                    }]}
+                    onPress={() => handleEventSignup(event)}
+                  >
+                    <Ionicons 
+                      name={isRegistered ? 'close-circle' : 'checkmark-circle'} 
+                      size={18} 
+                      color={isRegistered ? colors.error : colors.primary} 
+                    />
+                    <Text style={[styles.registerButtonText, { 
+                      color: isRegistered ? colors.error : colors.primary 
+                    }]}>
+                      {isRegistered ? 'Unregister' : 'Register'}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               </View>
-              <View style={styles.eventMeta}>
-                <View style={styles.metaItem}>
-                  <Ionicons name="calendar-outline" size={14} color="#6B7280" />
-                  <Text style={styles.metaText}>{event.date}</Text>
-                </View>
-                <View style={styles.metaItem}>
-                  <Ionicons name="location-outline" size={14} color="#6B7280" />
-                  <Text style={styles.metaText}>{event.location}</Text>
-                </View>
-              </View>
-              <Text style={styles.priceText}>{event.price}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-        ))}
+            );
+          })}
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+// AI Coach Component
+// Hardcoded API key for all users
+// Read Hugging Face API key from env (define EXPO_PUBLIC_HUGGINGFACE_API_KEY in .env)
+const HUGGINGFACE_API_KEY = process.env.EXPO_PUBLIC_HUGGINGFACE_API_KEY ?? '';
+
+function AICoachView() {
+  const { colors } = useTheme();
+  const { profile } = useUser();
+  const [userQuestion, setUserQuestion] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [trainingPlan, setTrainingPlan] = useState<TrainingPlan | null>(null);
+
+  const quickQuestions = [
+    'How can I improve my guard game?',
+    'What should I focus on for my next belt?',
+    'How do I defend against submissions better?',
+    'What drills should I do to improve my escapes?',
+    'Am I ready to compete?'
+  ];
+
+  const handleGeneratePlan = async () => {
+    if (!userQuestion.trim()) {
+      Alert.alert('Question Required', 'Please enter a question or select a quick question.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      // Gather all user data
+      const sessions = await getAllSessions();
+      const analyses = await getAllAnalyses();
+
+      // Generate personalized plan with hardcoded API key
+      const plan = await generatePersonalizedPlan(
+        profile,
+        sessions,
+        analyses,
+        userQuestion,
+        HUGGINGFACE_API_KEY
+      );
+
+      setTrainingPlan(plan);
+    } catch (error) {
+      console.error('Error generating plan:', error);
+      Alert.alert(
+        'Generation Failed',
+        'Could not generate training plan. Please try again in a few moments.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      {/* Info Card */}
+      <View style={[styles.aiCoachInfoCard, { backgroundColor: colors.primary + '22' }]}>
+        <Ionicons name="information-circle" size={24} color={colors.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.aiCoachInfoTitle, { color: colors.primary }]}>
+            AI-Powered Training Plans
+          </Text>
+          <Text style={[styles.aiCoachInfoText, { color: colors.primary }]}>
+            Ask a question about your training and get a personalized 4-week plan based on all your sessions, rolls, and AI analysis feedback.
+          </Text>
+        </View>
       </View>
+
+      {/* Quick Questions */}
+      {!trainingPlan && (
+        <>
+          <Text style={[styles.sectionLabel, { color: colors.text }]}>Quick Questions</Text>
+          <View style={{ gap: 8, marginBottom: 20 }}>
+            {quickQuestions.map((q, i) => (
+              <TouchableOpacity
+                key={i}
+                style={[styles.quickQuestionChip, { backgroundColor: colors.card }]}
+                onPress={() => setUserQuestion(q)}
+              >
+                <Text style={[styles.quickQuestionText, { color: colors.text }]}>{q}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Custom Question Input */}
+          <Text style={[styles.sectionLabel, { color: colors.text }]}>Or Ask Your Own Question</Text>
+          <TextInput
+            style={[styles.questionInput, { 
+              backgroundColor: colors.card, 
+              color: colors.text,
+              borderColor: colors.border 
+            }]}
+            placeholder="What do you want to work on? Be specific..."
+            placeholderTextColor={colors.textSecondary}
+            value={userQuestion}
+            onChangeText={setUserQuestion}
+            multiline
+            numberOfLines={4}
+            textAlignVertical="top"
+          />
+
+          {/* Generate Button */}
+          <TouchableOpacity
+            onPress={handleGeneratePlan}
+            disabled={isLoading}
+            activeOpacity={0.9}
+            style={{ marginBottom: 8 }}
+          >
+            <View style={[styles.generateButton, isLoading && { opacity: 0.6 }]}>
+              {isLoading ? (
+                <>
+                  <ActivityIndicator color="#fff" />
+                  <Text style={styles.generateButtonText}>Analyzing Your Data...</Text>
+                </>
+              ) : (
+                <>
+                  <Ionicons name="fitness" size={24} color="#fff" />
+                  <Text style={styles.generateButtonText}>Generate Training Plan</Text>
+                </>
+              )}
+            </View>
+          </TouchableOpacity>
+
+          {/* API Note */}
+          <Text style={[styles.freeNote, { color: colors.textSecondary }]}>
+            ✨ Powered by Hugging Face AI • Unlimited access included
+          </Text>
+        </>
+      )}
+
+      {/* Training Plan Display */}
+      {trainingPlan && (
+        <>
+          <View style={styles.planHeader}>
+            <Text style={[styles.planTitle, { color: colors.text }]}>Your Personalized Plan</Text>
+            <TouchableOpacity onPress={() => setTrainingPlan(null)}>
+              <Ionicons name="refresh" size={24} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Weekly Focus */}
+          <View style={[styles.planSection, { backgroundColor: colors.card }]}>
+            <View style={styles.planSectionHeader}>
+              <Ionicons name="calendar" size={20} color="#F59E0B" />
+              <Text style={[styles.planSectionTitle, { color: colors.text }]}>4-Week Focus</Text>
+            </View>
+            {trainingPlan.weeklyFocus.map((focus, i) => (
+              <View key={i} style={styles.planItem}>
+                <Text style={[styles.planItemText, { color: colors.text }]}>
+                  <Text style={{ fontWeight: '800' }}>Week {i + 1}:</Text> {focus}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Specific Drills */}
+          <View style={[styles.planSection, { backgroundColor: colors.card }]}>
+            <View style={styles.planSectionHeader}>
+              <Ionicons name="barbell" size={20} color="#3B82F6" />
+              <Text style={[styles.planSectionTitle, { color: colors.text }]}>Drills to Practice</Text>
+            </View>
+            {trainingPlan.specificDrills.map((drill, i) => (
+              <View key={i} style={[styles.drillCard, { backgroundColor: colors.background }]}>
+                <Text style={[styles.drillName, { color: colors.text }]}>{drill.name}</Text>
+                <Text style={[styles.drillDescription, { color: colors.textSecondary }]}>
+                  {drill.description}
+                </Text>
+                <View style={styles.drillMeta}>
+                  <View style={styles.drillMetaItem}>
+                    <Ionicons name="repeat" size={14} color={colors.primary} />
+                    <Text style={[styles.drillMetaText, { color: colors.primary }]}>{drill.frequency}</Text>
+                  </View>
+                  <View style={styles.drillMetaItem}>
+                    <Ionicons name="time" size={14} color={colors.primary} />
+                    <Text style={[styles.drillMetaText, { color: colors.primary }]}>{drill.duration}</Text>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </View>
+
+          {/* Strengths */}
+          <View style={[styles.planSection, { backgroundColor: colors.card }]}>
+            <View style={styles.planSectionHeader}>
+              <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+              <Text style={[styles.planSectionTitle, { color: colors.text }]}>Your Strengths</Text>
+            </View>
+            {trainingPlan.strengthsToBuildOn.map((strength, i) => (
+              <View key={i} style={styles.planItem}>
+                <Ionicons name="checkmark" size={16} color="#10B981" />
+                <Text style={[styles.planItemText, { color: colors.text }]}>{strength}</Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Weaknesses */}
+          <View style={[styles.planSection, { backgroundColor: colors.card }]}>
+            <View style={styles.planSectionHeader}>
+              <Ionicons name="alert-circle" size={20} color="#EF4444" />
+              <Text style={[styles.planSectionTitle, { color: colors.text }]}>Areas to Improve</Text>
+            </View>
+            {trainingPlan.weaknessesToAddress.map((weakness, i) => (
+              <View key={i} style={styles.planItem}>
+                <Ionicons name="arrow-forward" size={16} color="#EF4444" />
+                <Text style={[styles.planItemText, { color: colors.text }]}>{weakness}</Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Technique Recommendations */}
+          <View style={[styles.planSection, { backgroundColor: colors.card }]}>
+            <View style={styles.planSectionHeader}>
+              <Ionicons name="school" size={20} color="#8B5CF6" />
+              <Text style={[styles.planSectionTitle, { color: colors.text }]}>Techniques to Study</Text>
+            </View>
+            {trainingPlan.techniqueRecommendations.map((tech, i) => (
+              <View key={i} style={styles.planItem}>
+                <Text style={[styles.planItemText, { color: colors.text }]}>• {tech}</Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Competition Readiness */}
+          {trainingPlan.competitionReadiness && (
+            <View style={[styles.planSection, { backgroundColor: colors.card }]}>
+              <View style={styles.planSectionHeader}>
+                <Ionicons name="trophy" size={20} color="#F59E0B" />
+                <Text style={[styles.planSectionTitle, { color: colors.text }]}>Competition Readiness</Text>
+              </View>
+              <Text style={[styles.planText, { color: colors.textSecondary }]}>
+                {trainingPlan.competitionReadiness}
+              </Text>
+            </View>
+          )}
+
+          {/* Next Belt Requirements */}
+          {trainingPlan.nextBeltRequirements && (
+            <View style={[styles.planSection, { backgroundColor: colors.card }]}>
+              <View style={styles.planSectionHeader}>
+                <Ionicons name="ribbon" size={20} color="#EC4899" />
+                <Text style={[styles.planSectionTitle, { color: colors.text }]}>Next Belt Goals</Text>
+              </View>
+              <Text style={[styles.planText, { color: colors.textSecondary }]}>
+                {trainingPlan.nextBeltRequirements}
+              </Text>
+            </View>
+          )}
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -410,7 +800,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12
   },
-  modalTitle: { fontSize: 24, fontWeight: '800', color: '#1F2937' },
+  modalTitle: { fontSize: 24, fontWeight: '800' },
   closeButton: { padding: 4 },
   
   // Timer styles
@@ -431,7 +821,6 @@ const styles = StyleSheet.create({
   timerText: { fontSize: 72, fontWeight: '900', color: '#fff' },
   settingsCard: {
     width: '100%',
-    backgroundColor: '#fff',
     borderRadius: 16,
     padding: 20,
     marginBottom: 20,
@@ -439,17 +828,16 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 8
   },
-  settingsTitle: { fontSize: 18, fontWeight: '800', marginBottom: 16, color: '#1F2937' },
+  settingsTitle: { fontSize: 18, fontWeight: '800', marginBottom: 16 },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB'
+    borderBottomWidth: 1
   },
-  settingLabel: { fontSize: 15, fontWeight: '700', color: '#374151' },
-  settingValue: { fontSize: 20, fontWeight: '800', color: '#2563EB', marginTop: 4 },
+  settingLabel: { fontSize: 15, fontWeight: '700' },
+  settingValue: { fontSize: 20, fontWeight: '800', marginTop: 4 },
   buttonGroup: { flexDirection: 'row', gap: 8 },
   adjustButton: {
     width: 36,
@@ -482,7 +870,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 12
   },
-  resetButtonText: { fontSize: 16, fontWeight: '700', color: '#6B7280' },
+  resetButtonText: { fontSize: 16, fontWeight: '700' },
   
   // Events styles
   filterRow: {
@@ -493,12 +881,10 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#2563EB'
+    borderRadius: 999
   },
   filterText: { fontSize: 13, fontWeight: '700', color: '#fff' },
   eventCard: {
-    backgroundColor: '#fff',
     borderRadius: 16,
     padding: 16,
     flexDirection: 'row',
@@ -521,7 +907,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 6
   },
-  eventTitle: { fontSize: 16, fontWeight: '800', color: '#1F2937', flex: 1 },
+  eventTitle: { fontSize: 16, fontWeight: '800', flex: 1 },
   typeBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -530,6 +916,111 @@ const styles = StyleSheet.create({
   typeText: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
   eventMeta: { flexDirection: 'row', gap: 12, marginBottom: 6 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 12, color: '#6B7280', fontWeight: '600' },
-  priceText: { fontSize: 16, fontWeight: '900', color: '#2563EB' }
+  metaText: { fontSize: 12, fontWeight: '600' },
+  priceText: { fontSize: 16, fontWeight: '900', marginBottom: 8 },
+  registerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    marginTop: 4
+  },
+  registerButtonText: {
+    fontSize: 13,
+    fontWeight: '800'
+  },
+
+  // AI Coach styles
+  aiCoachInfoCard: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 24
+  },
+  aiCoachInfoTitle: { fontSize: 16, fontWeight: '800', marginBottom: 4 },
+  aiCoachInfoText: { fontSize: 13, lineHeight: 18 },
+  sectionLabel: { fontSize: 16, fontWeight: '800', marginBottom: 12 },
+  quickQuestionChip: {
+    padding: 14,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 8
+  },
+  quickQuestionText: { fontSize: 14, fontWeight: '600' },
+  questionInput: {
+    borderRadius: 12,
+    padding: 16,
+    fontSize: 15,
+    minHeight: 120,
+    marginBottom: 16,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 8
+  },
+  generateButton: {
+    backgroundColor: '#F59E0B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 18,
+    borderRadius: 16,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 }
+  },
+  generateButtonText: { fontSize: 18, fontWeight: '800', color: '#fff' },
+  freeNote: {
+    fontSize: 12,
+    textAlign: 'center',
+    marginBottom: 20,
+    fontWeight: '600'
+  },
+  planHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20
+  },
+  planTitle: { fontSize: 24, fontWeight: '900' },
+  planSection: {
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 8
+  },
+  planSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 12
+  },
+  planSectionTitle: { fontSize: 18, fontWeight: '800' },
+  planItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginBottom: 8
+  },
+  planItemText: { fontSize: 14, lineHeight: 20, flex: 1 },
+  planText: { fontSize: 14, lineHeight: 22 },
+  drillCard: {
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10
+  },
+  drillName: { fontSize: 16, fontWeight: '800', marginBottom: 6 },
+  drillDescription: { fontSize: 14, lineHeight: 20, marginBottom: 10 },
+  drillMeta: { flexDirection: 'row', gap: 16 },
+  drillMetaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  drillMetaText: { fontSize: 12, fontWeight: '700' }
 });

@@ -62,55 +62,78 @@ export async function analyzeWithOpenAI(
     const prompt = isGeneralRoll
       ? `You are a Brazilian Jiu-Jitsu black belt instructor analyzing a student's rolling (sparring) video.
 
+IMPORTANT SCORING GUIDELINES:
+- 90-100: Elite execution, competition-ready, minimal flaws
+- 80-89: Strong fundamentals, good technique, minor improvements needed
+- 70-79: Solid basics, clear understanding, some technical gaps
+- 60-69: Developing skills, noticeable areas to improve
+- 50-59: Beginner level, fundamental issues present
+- Below 50: Major technical problems, needs significant work
+
+Be FAIR and REALISTIC. Most practitioners should score 60-80. Reserve 90+ for truly exceptional technique.
+
 Analyze this BJJ roll and provide feedback in this EXACT JSON format:
 {
-  "score": <number 0-100 overall performance>,
+  "score": <number 0-100 based on guidelines above>,
   "feedback": [
-    {"type": "good", "message": "What they did well (specific moments/techniques)"},
-    {"type": "good", "message": "Another positive aspect"},
-    {"type": "improvement", "message": "What needs work (be specific)"},
-    {"type": "improvement", "message": "Another area to improve"},
-    {"type": "tip", "message": "Pro tip for next roll"}
+    {"type": "good", "message": "SPECIFIC thing they did well with timestamp/moment (e.g., 'At 0:15, your hip escape created perfect distance')"},
+    {"type": "good", "message": "Another SPECIFIC positive with details (e.g., 'Your grip fighting at 0:32 prevented their pass')"},
+    {"type": "improvement", "message": "SPECIFIC area to improve with actionable fix (e.g., 'Your elbows flared out at 0:45 - keep them tight to prevent arm bars')"},
+    {"type": "improvement", "message": "Another SPECIFIC improvement with why it matters (e.g., 'Posture broke at 1:02 - stay upright in guard to avoid sweeps')"},
+    {"type": "tip", "message": "ACTIONABLE pro tip for their skill level (e.g., 'Drill hip escapes 10 reps daily to improve your defensive movement')"}
   ],
-  "keyPoints": ["Key observation 1", "Key observation 2", "Key observation 3"],
-  "suggestions": ["Specific drill or focus area 1", "Specific drill or focus area 2"]
+  "keyPoints": ["Specific observation about their technique", "Specific observation about positioning", "Specific observation about decision-making"],
+  "suggestions": ["Specific drill with reps/duration (e.g., 'Practice guard retention drills 3x/week, 5 minutes each')", "Specific technique to study (e.g., 'Watch videos on maintaining posture in closed guard')"]
 }
 
-Analyze:
-1. Positioning and movement quality
-2. Transitions and flow
-3. Defensive and offensive balance
-4. Pressure and weight distribution
-5. What techniques they attempted
-6. Energy management and pacing
+Analyze with SPECIFIC DETAILS:
+1. Positioning: Where were they strong/weak? What positions did they achieve/lose?
+2. Movement quality: Were transitions smooth or rushed? Did they create angles?
+3. Defense vs Offense: Did they balance attacking and defending appropriately?
+4. Pressure and base: Did they maintain good base? Apply effective pressure?
+5. Technique execution: What specific techniques did they attempt? How clean was execution?
+6. Decision-making: Did they make smart choices for their position?
+7. Energy management: Did they pace themselves or gas out?
 
-Be specific, constructive, and encouraging.`
+Be SPECIFIC, CONSTRUCTIVE, and PERSONALIZED to what you see in THIS video.`
       : `You are a Brazilian Jiu-Jitsu black belt instructor analyzing a student's technique video.
 
 The student is practicing: ${techniqueName}
 
+IMPORTANT SCORING GUIDELINES:
+- 90-100: Competition-level execution, textbook perfect, ready to teach others
+- 80-89: Strong fundamentals, minor refinements needed, solid understanding
+- 70-79: Good grasp of technique, clear room for improvement, practicing correctly
+- 60-69: Learning phase, understands basics but execution needs work
+- 50-59: Beginner execution, fundamental errors present
+- Below 50: Major technical problems, needs coaching
+
+Be FAIR and REALISTIC. Most practitioners learning a technique should score 60-80. Reserve 90+ for truly exceptional execution.
+
 Analyze this BJJ technique and provide feedback in this EXACT JSON format:
 {
-  "score": <number 0-100>,
+  "score": <number 0-100 based on guidelines above>,
   "feedback": [
-    {"type": "good", "message": "What they did well"},
-    {"type": "good", "message": "Another positive"},
-    {"type": "improvement", "message": "What needs improvement"},
-    {"type": "improvement", "message": "Another improvement area"},
-    {"type": "tip", "message": "Pro tip for mastery"}
+    {"type": "good", "message": "SPECIFIC thing they did correctly (e.g., 'Your grip placement on the collar was perfect - thumb inside, four fingers outside')"},
+    {"type": "good", "message": "Another SPECIFIC positive (e.g., 'Your hip movement created the right angle for the sweep')"},
+    {"type": "improvement", "message": "SPECIFIC fix with clear action (e.g., 'Your base was too narrow - widen your knees to 45 degrees for better stability')"},
+    {"type": "improvement", "message": "Another SPECIFIC improvement (e.g., 'Your head position was too high - keep it tight to their chest to prevent the counter')"},
+    {"type": "tip", "message": "ACTIONABLE pro tip (e.g., 'Drill this 20 reps daily, focusing on the hip movement before adding speed')"}
   ],
-  "keyPoints": ["Point 1", "Point 2", "Point 3"],
-  "suggestions": ["Specific suggestion 1", "Specific suggestion 2"]
+  "keyPoints": ["Specific detail about their execution", "Specific detail about their positioning", "Specific detail about their timing"],
+  "suggestions": ["Specific drill with details (e.g., 'Practice this technique from standing, 10 reps each side, 3x per week')", "Specific focus area (e.g., 'Work on grip strength - use a gi pull-up bar for 3 sets of 10')"]
 }
 
-Focus on:
-1. Body positioning and alignment
-2. Weight distribution  
-3. Control points (grips, hooks, etc.)
-4. Timing and execution
-5. Common mistakes for this technique
+Analyze with SPECIFIC DETAILS for ${techniqueName}:
+1. Setup and grips: Are their grips correct? Is the setup proper for this technique?
+2. Body positioning: Is their posture, alignment, and base correct?
+3. Weight distribution: Are they using their weight effectively?
+4. Control points: Are they controlling the right grips, hooks, or frames?
+5. Timing and sequence: Are the steps in the right order? Is timing smooth?
+6. Common mistakes: Are they making typical errors for this technique?
+7. Finish: Is the completion clean and controlled?
 
-Be specific, constructive, and encouraging.`;
+Be SPECIFIC, CONSTRUCTIVE, and PERSONALIZED to what you see in THIS video. Reference actual body positions, angles, and movements you observe.`;
 
     // Get API key at runtime
     const apiKey = getApiKey();

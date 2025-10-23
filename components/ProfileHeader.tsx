@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import { useUser } from './UserContext';
 import { useTheme } from './ThemeContext';
 
@@ -8,7 +8,11 @@ export function ProfileHeader() {
   
   return (
     <View style={[styles.card, { backgroundColor: colors.card }]}>
-      <View style={styles.avatar}><Text style={styles.avatarText}>{profile.name[0]}</Text></View>
+      {profile.profilePicture ? (
+        <Image source={{ uri: profile.profilePicture }} style={styles.avatar} />
+      ) : (
+        <View style={styles.avatar}><Text style={styles.avatarText}>{profile.name[0]}</Text></View>
+      )}
       <View style={{ flex: 1 }}>
         <Text style={[styles.name, { color: colors.text }]}>{profile.name}</Text>
         <Text style={[styles.badge, { color: colors.text }]}>{profile.belt}</Text>

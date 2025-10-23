@@ -16,8 +16,8 @@ export default function LogSessionScreen() {
     >
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color="#2563EB" />
+          <TouchableOpacity onPress={() => router.replace('/')} style={styles.backButton}>
+            <Ionicons name="close" size={24} color="#2563EB" />
           </TouchableOpacity>
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={styles.title}>Log Training Session</Text>
@@ -25,7 +25,7 @@ export default function LogSessionScreen() {
           <View style={{ width: 40 }} />
         </View>
         <View style={styles.content}>
-          <SessionLogForm fullPage onComplete={() => router.back()} />
+          <SessionLogForm fullPage onComplete={() => router.replace('/')} />
         </View>
       </SafeAreaView>
     </LinearGradient>

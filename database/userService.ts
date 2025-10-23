@@ -7,6 +7,9 @@ export type UserProfile = {
   gym: string;
   location: string;
   joinedDate: string;
+  isPublic: boolean;
+  profilePicture?: string;
+  accountType?: 'grappler' | 'gym';
 };
 
 export async function getUserProfile(): Promise<UserProfile | null> {
@@ -24,7 +27,10 @@ export async function getUserProfile(): Promise<UserProfile | null> {
     belt: user.belt,
     gym: user.gym,
     location: user.location,
-    joinedDate: user.joined_date
+    joinedDate: user.joined_date,
+    isPublic: user.is_public === 1,
+    profilePicture: user.profile_picture || undefined,
+    accountType: user.account_type || 'grappler'
   };
 }
 
@@ -32,9 +38,9 @@ export async function createUserProfile(profile: Omit<UserProfile, 'id'>): Promi
   const db = await getDatabase();
 
   const result = await db.runAsync(`
-    INSERT INTO users (name, belt, gym, location, joined_date)
-    VALUES (?, ?, ?, ?, ?)
-  `, [profile.name, profile.belt, profile.gym, profile.location, profile.joinedDate]);
+    INSERT INTO users (name, belt, gym, location, joined_date, is_public, profile_picture, account_type)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `, [profile.name, profile.belt, profile.gym, profile.location, profile.joinedDate, profile.isPublic ? 1 : 0, profile.profilePicture || null, profile.accountType || 'grappler']);
 
   return result.lastInsertRowId;
 }
@@ -65,6 +71,18 @@ export async function updateUserProfile(profile: Partial<Omit<UserProfile, 'id'>
     updates.push('joined_date = ?');
     values.push(profile.joinedDate);
   }
+  if (profile.isPublic !== undefined) {
+    updates.push('is_public = ?');
+    values.push(profile.isPublic ? 1 : 0);
+  }
+  if (profile.profilePicture !== undefined) {
+    updates.push('profile_picture = ?');
+    values.push(profile.profilePicture || null);
+  }
+  if (profile.accountType !== undefined) {
+    updates.push('account_type = ?');
+    values.push(profile.accountType);
+  }
 
   if (updates.length === 0) return;
 
@@ -78,4 +96,35 @@ export async function updateUserProfile(profile: Partial<Omit<UserProfile, 'id'>
 export async function deleteUserProfile(): Promise<void> {
   const db = await getDatabase();
   await db.runAsync('DELETE FROM users');
+}
+
+export async function checkGymAccountExists(gymName: string): Promise<boolean> {
+  const db = await getDatabase();
+  
+  const result = await db.getFirstAsync<{ count: number }>(`
+    SELECT COUNT(*) as count FROM users 
+    WHERE gym = ? AND account_type = 'gym'
+  `, [gymName]);
+  
+  return (result?.count || 0) > 0;
+}
+
+export async function getAllGymAccounts(): Promise<UserProfile[]> {
+  const db = await getDatabase();
+  
+  const rows = await db.getAllAsync<any>(`
+    SELECT * FROM users WHERE account_type = 'gym'
+  `);
+
+  return rows.map(user => ({
+    id: user.id,
+    name: user.name,
+    belt: user.belt,
+    gym: user.gym,
+    location: user.location,
+    joinedDate: user.joined_date,
+    isPublic: user.is_public === 1,
+    profilePicture: user.profile_picture || undefined,
+    accountType: user.account_type
+  }));
 }

@@ -1,7 +1,11 @@
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-export function LeaderRow({ rank, leader }: { rank: number; leader: { id: string; name: string; belt: string; gym: string; hours: string } }) {
+export function LeaderRow({ rank, leader, onPress }: { 
+  rank: number; 
+  leader: { id: string; name: string; belt: string; gym: string; hours: string }; 
+  onPress?: () => void;
+}) {
   const getMedalInfo = () => {
     if (rank === 1) return { icon: 'trophy', color: '#F59E0B', bgColor: '#FEF3C7' };
     if (rank === 2) return { icon: 'medal', color: '#9CA3AF', bgColor: '#F3F4F6' };
@@ -12,11 +16,15 @@ export function LeaderRow({ rank, leader }: { rank: number; leader: { id: string
   const medalInfo = getMedalInfo();
 
   const handlePress = () => {
-    Alert.alert(
-      leader.name,
-      `${leader.belt}\n${leader.gym}\n\nThis Month: ${leader.hours}\n\n🔒 Full profile view coming soon!`,
-      [{ text: 'OK' }]
-    );
+    if (onPress) {
+      onPress();
+    } else {
+      Alert.alert(
+        leader.name,
+        `${leader.belt}\n${leader.gym}\n\nThis Month: ${leader.hours}\n\n🔒 Full profile view coming soon!`,
+        [{ text: 'OK' }]
+      );
+    }
   };
 
   return (

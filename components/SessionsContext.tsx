@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
 import { getAllSessions, addSession as dbAddSession, Session as DBSession } from '@/database/sessionsService';
 import { openDatabase } from '@/database/db';
+import { createSession as supabaseCreateSession, addFocusArea, createRoll } from '@/database/supabaseTrainingService';
+import { supabase } from '@/lib/supabase';
 
 export type SubmissionName =
   | 'Armbar'
@@ -31,6 +33,7 @@ export type Session = {
   dateDisplay: string;
   durationMinutes: number;
   gym: string;
+  gymId?: string; // UUID for foreign key relationship
   sessionType: string;
   focusAreas: string[];
   rolls: Roll[];
@@ -88,9 +91,77 @@ export function SessionsProvider({ children }: { children: React.ReactNode }) {
 
   const addSession = async (s: Omit<Session, 'id'>) => {
     try {
+      // Add to local SQLite database
       const newId = await dbAddSession(s);
       const newSession = { ...s, id: newId };
       setSessions(prev => [newSession, ...prev]);
+
+      // Sync to Supabase if user is authenticated
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          // Get user's gym_id from their profile
+          const { data: profileData } = await supabase
+            .from('profiles')
+            .select('gym_id, gym')
+            .eq('id', user.id)
+            .single();
+
+          console.log('📤 Syncing session to Supabase:', {
+            user_id: user.id,
+            gym: s.gym,
+            gymId: s.gymId || profileData?.gym_id,
+            date: s.dateISO,
+            duration: s.durationMinutes
+          });
+
+          // CRITICAL: Ensure gym_id is set
+          const finalGymId = s.gymId || profileData?.gym_id;
+          
+          if (!finalGymId) {
+            console.warn('⚠️ No gym_id found! Session will not appear in gym dashboard stats.');
+            console.warn('Profile gym_id:', profileData?.gym_id);
+            console.warn('Session gymId:', s.gymId);
+          }
+
+          // Create session in Supabase
+          const supabaseSessionId = await supabaseCreateSession({
+            dateIso: s.dateISO,
+            dateDisplay: s.dateDisplay,
+            durationMinutes: s.durationMinutes,
+            gym: s.gym, // Keep for backward compatibility
+            gymId: finalGymId, // CRITICAL: Must have gym UUID
+            sessionType: s.sessionType,
+            notes: s.notes
+          });
+
+          console.log(`✅ Session created in Supabase with ID: ${supabaseSessionId}`);
+          console.log(`✅ Linked to gym_id: ${finalGymId}`);
+
+          // Add focus areas
+          for (const area of s.focusAreas) {
+            await addFocusArea(supabaseSessionId, area);
+          }
+
+          // Add rolls
+          for (const roll of s.rolls) {
+            await createRoll({
+              sessionId: supabaseSessionId,
+              opponentName: roll.opponentName,
+              opponentBelt: roll.opponentBelt,
+              result: roll.result,
+              submissionsByMe: JSON.stringify(roll.submissionsByMe),
+              submissionsOnMe: JSON.stringify(roll.submissionsOnMe),
+              notes: roll.notes
+            });
+          }
+
+          console.log('✅ Session fully synced to Supabase with rolls and focus areas');
+        }
+      } catch (syncError) {
+        console.error('❌ Failed to sync session to Supabase (local session still saved):', syncError);
+        // Don't throw - local save succeeded
+      }
     } catch (error) {
       console.error('Failed to add session:', error);
       throw error;
